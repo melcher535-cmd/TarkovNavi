@@ -1,0 +1,49 @@
+# Builds the Windows exe from this source code and creates a draft release.
+# Runs when src/version.py or this file changes on main, or by hand: Actions -> Release -> Run workflow.
+name: Release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [src/version.py, .github/workflows/release.yml]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: python -m pip install -r requirements.txt
+      - name: Tesseract
+        shell: pwsh
+        run: |
+          choco install tesseract -y --no-progress
+          $from = "$env:ProgramFiles\Tesseract-OCR"
+          New-Item -ItemType Directory -Force vendor\tesseract\tessdata | Out-Null
+          Copy-Item "$from\tesseract.exe", "$from\*.dll" vendor\tesseract
+          Copy-Item "$from\tessdata\eng.traineddata" vendor\tesseract\tessdata
+          vendor\tesseract\tesseract.exe --version
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Test
+        run: python -m pytest -q tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+      - name: Build
+        run: python -m PyInstaller --noconfirm TarkovNav.spec
+      - name: Collect
+        run: python tools/release.py
+      - name: Draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = python -c "import sys; sys.path.insert(0, 'src'); import version; print(version.VERSION)"
+          gh release create "v$v" (Get-ChildItem release -File).FullName --draft --target $env:GITHUB_SHA --title "Tarkov Navi $v" --notes-file docs/release-notes.md
+          if ($LASTEXITCODE) { exit 1 }
