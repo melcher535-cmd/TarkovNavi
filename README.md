@@ -7,7 +7,7 @@ Quest and story route planner for Escape from Tarkov, with an optional compass p
 
 ## Download
 
-Get the exe and the SPT plugin from [Releases](https://github.com/melcher535-cmd/TarkovNavi/releases/latest). The files are built by GitHub Actions from this source code.
+Get the exe and the SPT plugin from [Releases](https://github.com/melcher535-cmd/TarkovNavi/releases/latest). They are built from this source code, see [Build](#build).
 
 ## Features
 
