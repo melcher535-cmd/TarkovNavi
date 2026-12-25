@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Build: dotnet build -c Release -p:SptDir="C:\Games\SPT"
+       SptDir = SPT folder that has been started at least once, so that BepInEx/interop exists. No game files are part of this repository. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>TarkovNavi</AssemblyName>
+    <RootNamespace>TarkovNavi</RootNamespace>
+    <LangVersion>12</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <DebugType>none</DebugType>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <NoStdLib>true</NoStdLib>
+    <NoCompilerStandardLib>true</NoCompilerStandardLib>
+    <NoWarn>CS1701;CS1702;MSB3277</NoWarn>
+    <DotnetDir Condition="'$(DotnetDir)' == ''">$(SptDir)/dotnet</DotnetDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(DotnetDir)/System*.dll;$(DotnetDir)/netstandard.dll;$(DotnetDir)/mscorlib.dll;$(DotnetDir)/Microsoft*.dll" Exclude="$(DotnetDir)/*Native*.dll;$(DotnetDir)/Microsoft.DiaSymReader*.dll" Private="false" />
+    <Reference Include="$(SptDir)/BepInEx/core/BepInEx*.dll;$(SptDir)/BepInEx/core/Il2CppInterop.Runtime.dll;$(SptDir)/BepInEx/core/Il2CppInterop.Common.dll" Private="false" />
+    <Reference Include="$(SptDir)/BepInEx/interop/*.dll" Private="false" />
+  </ItemGroup>
+</Project>

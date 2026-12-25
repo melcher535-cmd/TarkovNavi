@@ -1,0 +1,25 @@
+[Unit]
+Description=Tarkov Navi Squad-Dienst
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/tarkov-squad/squad_server.py
+Environment=PORT=8791
+DynamicUser=yes
+Restart=on-failure
+MemoryMax=128M
+CPUQuota=40%
+TasksMax=128
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

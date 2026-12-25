@@ -1,0 +1,16 @@
+__pycache__/
+.pytest_cache/
+build/
+dist/
+release/
+cache/
+data/
+vendor/
+archiv/
+*.exe
+*.old
+settings.json
+diary.json
+orte.json
+spt/bin/
+spt/obj/

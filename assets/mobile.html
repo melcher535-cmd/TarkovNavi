@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Tarkov Navi</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{--bg:#1c1c1e;--fg:#fff;--sub:#a1a1a8;--glass:rgba(30,30,33,.78);--edge:rgba(255,255,255,.14);--fill:rgba(255,255,255,.13);--blue:#0a84ff;--green:#30d158;--purple:#bf5af2;--red:#ff453a}
+body.light{--bg:#f2f2f7;--fg:#1d1d1f;--sub:#6b6b70;--glass:rgba(248,248,251,.82);--edge:rgba(0,0,0,.08);--fill:rgba(0,0,0,.08);--blue:#007aff;--green:#28a745;--purple:#af52de;--red:#ff3b30}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:15px/1.3 -apple-system,"SF Pro Text",Inter,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+#map{position:fixed;inset:0;touch-action:none;overflow:hidden}
+#world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+#world img{display:block;width:100%;height:100%}
+#ov{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);border:1px solid var(--edge);box-shadow:0 10px 34px rgba(0,0,0,.28)}
+#top{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+#top>*{pointer-events:auto;border-radius:20px}
+#name{padding:10px 16px;font-weight:700;font-size:17px}#name small{display:block;font-weight:500;font-size:12px;color:var(--sub)}
+#tools{display:flex;flex-direction:column;padding:4px}
+button{font:inherit;color:inherit;border:0;background:none;border-radius:99px;min-height:44px;min-width:44px;font-weight:600;cursor:pointer}
+button:active{transform:scale(.95)}button:disabled{opacity:.35}
+#sheet{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);max-width:520px;margin:auto;border-radius:28px;padding:16px;transition:transform .35s cubic-bezier(.2,.9,.3,1)}
+.row{display:flex;gap:12px;align-items:center}.grow{flex:1;min-width:0}
+#nr{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:18px;color:#fff;background:var(--blue);flex:none}
+#txt{font-weight:600;font-size:16px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#sub,#lab{color:var(--sub);font-size:12px}#time{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+#dist{color:var(--blue);font-weight:700;font-size:15px;text-align:right;white-space:nowrap}
+#dist i{display:inline-block;font-style:normal;margin-right:5px;transition:transform .4s}
+#btns{margin-top:14px}#btns button{background:var(--fill);padding:0 16px;height:50px}
+#ok{background:var(--green)!important;color:#fff;flex:1}#go{background:var(--green)!important;color:#fff;flex:1}
+#off{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:40px;background:var(--bg);z-index:9;color:var(--sub)}
+</style></head><body>
+<div id="map"><div id="world"><img id="img" alt=""></div><canvas id="ov"></canvas></div>
+<div id="top"><div id="name" class="glass"></div><div id="tools" class="glass"><button id="up" aria-label="Etage hoch">▲</button><button id="fl" style="font-size:11px;padding:0 6px"></button><button id="down" aria-label="Etage runter">▼</button><button id="loc" aria-label="Zentrieren" style="font-size:20px">◎</button></div></div>
+<div id="sheet" class="glass"><div class="row"><div id="nr"></div><div class="grow"><div id="lab"></div><div id="txt"></div><div id="sub"></div></div><div><div id="dist"></div><div id="time"></div></div></div>
+<div class="row" id="btns"><button id="back" aria-label="Zurück">‹</button><button id="re"></button><button id="ex" aria-label="Notausgang" style="color:var(--red);font-size:20px">⇥</button><button id="ok"></button><button id="go"></button></div></div>
+<div id="note" class="glass" style="position:fixed;top:90px;left:20px;right:20px;border-radius:20px;padding:14px 18px;font-weight:600;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none;z-index:8"></div>
+<div id="off"><div><h2 style="color:var(--fg);margin-bottom:8px">Tarkov Navi</h2><p id="offt"></p></div></div>
+<script>
+"use strict";
+const $=i=>document.getElementById(i),W=$("world"),C=$("ov"),X=C.getContext("2d");
+let S=null,ver="",z=1,x=0,y=0,min=.01,fails=0,target="";
+const T={de:{next:"Nächster Stopp",ex:"Ab zum Extract",done:"Geschafft",re:"Ab hier",go:"Raid starten",none:"Noch keine Route",none2:"Plane sie am PC, sie erscheint hier sofort.",off:"Keine Verbindung zum PC. Läuft Tarkov Navi und ist die Handy-Karte eingeschaltet?",pick:"Wähle am PC eine Karte."},
+en:{next:"Next stop",ex:"Head to extract",done:"Done",re:"From here",go:"Start raid",none:"No route yet",none2:"Plan it on the PC, it shows up here instantly.",off:"No connection to the PC. Is Tarkov Navi running with the phone map enabled?",pick:"Pick a map on the PC."}};
+const cmd=n=>fetch("cmd/"+n,{method:"POST",headers:{"X-Navi":"1"}}).then(poll).catch(()=>{});
+const apply=()=>{W.style.transform=`translate(${x}px,${y}px) scale(${z})`;draw()};
+function fit(){if(!S||!S.map)return;const w=innerWidth,h=innerHeight-260;min=Math.min(w/S.map.w,h/S.map.h);z=min;x=(w-S.map.w*z)/2;y=70+(h-S.map.h*z)/2;apply()}
+function center(px,py){const nz=Math.max(z,min*3),fx=innerWidth/2-px*nz,fy=(innerHeight-120)/2-py*nz,sz=z,sx=x,sy=y,t0=performance.now();(function st(t){const k=Math.min(1,(t-t0)/420),e=1-Math.pow(1-k,3);z=sz+(nz-sz)*e;x=sx+(fx-sx)*e;y=sy+(fy-sy)*e;apply();if(k<1)requestAnimationFrame(st)})(t0)}
+function draw(){const d=devicePixelRatio||1,w=innerWidth,h=innerHeight;if(C.width!==w*d||C.height!==h*d){C.width=w*d;C.height=h*d}X.setTransform(d,0,0,d,0,0);X.clearRect(0,0,w,h);if(!S||!S.map)return;
+const css=getComputedStyle(document.body),col=n=>css.getPropertyValue(n).trim(),P=p=>[x+p.x*z,y+p.y*z];
+const L=S.route.line||[];if(L.length>1){for(const[c,b]of[["#fff",8],[col("--blue"),5]]){X.beginPath();L.forEach((p,i)=>X[i?"lineTo":"moveTo"](...P(p)));X.lineWidth=b;X.strokeStyle=c;X.lineJoin=X.lineCap="round";X.stroke()}}
+const dot=(p,r,c,t)=>{const[a,b]=P(p);X.beginPath();X.arc(a,b,r,0,7);X.fillStyle=c;X.fill();X.lineWidth=2.5;X.strokeStyle="#fff";X.stroke();if(t){X.fillStyle="#fff";X.font="700 12px system-ui";X.textAlign="center";X.textBaseline="middle";X.fillText(t,a,b+.5)}};
+if(S.spawn)dot(S.spawn,9,col("--blue"));
+const cur=S.panic?-1:S.raid.index??-1;if(S.panic){const f=S.live||S.spawn;if(f){X.beginPath();X.moveTo(...P(f));X.lineTo(...P(S.raid));X.setLineDash([12,9]);X.lineWidth=6;X.strokeStyle=col("--red");X.stroke();X.setLineDash([])}}(S.route.steps||[]).forEach((s,i)=>dot(s,i===cur?17:13,i<cur?col("--green"):s.kind==="story"?col("--purple"):col("--blue"),i<cur?"✓":s.nr));
+if(S.route.end)dot(S.route.end,14,col("--green"),"⇥");
+const me=(p,c,n)=>{const[a,b]=P(p);X.save();X.translate(a,b);X.rotate(p.angle*Math.PI/180);const g=X.createRadialGradient(0,0,4,0,0,74);g.addColorStop(0,c+"99");g.addColorStop(1,c+"00");X.fillStyle=g;X.beginPath();X.moveTo(0,0);X.arc(0,0,74,-2.05,-1.09);X.fill();X.fillStyle="#fff";X.beginPath();X.arc(0,0,13,0,7);X.fill();X.fillStyle=c;X.beginPath();X.moveTo(0,-9);X.lineTo(7,8);X.lineTo(0,4);X.lineTo(-7,8);X.fill();X.restore();if(n){X.font="600 11px system-ui";X.textAlign="center";X.fillStyle=c;X.fillText(n,a,b+24)}};
+(S.mates||[]).forEach(m=>me(m,m.color,m.name));if(S.live)me(S.live,col("--blue"));
+(S.notes||[]).forEach(p=>{const[a,b]=P(p);X.beginPath();X.roundRect(a-9,b-9,18,18,6);X.fillStyle=p.color;X.fill();X.lineWidth=2;X.strokeStyle="#fff";X.stroke();if(p.text&&z>min*2.5){X.font="600 11px system-ui";X.textAlign="center";X.lineWidth=3;X.strokeStyle="rgba(0,0,0,.6)";X.strokeText(p.text,a,b+23);X.fillStyle="#fff";X.fillText(p.text,a,b+23)}});
+(S.pings||[]).forEach(p=>{const[a,b]=P(p),k=(performance.now()/1400)%1;X.beginPath();X.arc(a,b,10+34*k,0,7);X.strokeStyle=p.color;X.globalAlpha=1-k;X.lineWidth=4;X.stroke();X.globalAlpha=1;dot(p,12,p.color,p.sign)});if((S.pings||[]).length)requestAnimationFrame(draw)}
+let seen="";function ui(){if(S.notice&&S.notice.id!==seen){seen=S.notice.id;const n=$("note");n.textContent=S.notice.text;n.style.opacity=1;navigator.vibrate&&navigator.vibrate(200);setTimeout(()=>n.style.opacity=0,8000)}const t=T[S.lang]||T.de;document.documentElement.lang=S.lang;document.body.className=S.dark?"":"light";
+$("off").style.display=S.map?"none":"grid";if(!S.map){$("offt").textContent=t.pick;return}
+$("name").textContent=S.map.name;const sm=document.createElement("small");sm.textContent=(S.route.steps||[]).length?`${S.route.total} m · ${S.route.steps.length}`:"";$("name").append(sm);
+const F=S.floors||[];for(const i of["up","fl","down"])$(i).style.display=F.length>1?"":"none";$("fl").textContent=(F.find(f=>f.index===S.floor)||{}).name||"";
+const r=S.raid,on=r.index!=null,has=(S.route.steps||[]).length>0;
+$("nr").textContent=on?(r.nr||(r.kind==="done"?"✓":"⇥")):has?S.route.steps.length:"–";$("nr").style.background=on&&(r.kind==="done"||r.kind==="extract")?"var(--green)":r.kind==="story"?"var(--purple)":r.kind==="loot"?"#ff9f0a":"var(--blue)";
+$("lab").textContent=on?(r.kind==="extract"?t.ex:r.kind==="done"?"":t.next):"";$("txt").textContent=on?r.text:has?S.route.steps[0].text:t.none;$("sub").textContent=on?r.sub:has?S.route.steps[0].title:t.none2;
+$("dist").replaceChildren();if(on&&r.live){const i=document.createElement("i");i.textContent="↑";i.style.transform=`rotate(${r.turn}deg)`;$("dist").append(i,r.live)}else if(on&&r.dist)$("dist").textContent=r.dist+" m";
+$("time").textContent=S.clock||"";$("time").style.color=S.low?"var(--red)":"";
+$("btns").style.display=has||on?"":"none";$("back").style.display=on?"":"none";$("back").disabled=!r.index;$("ok").style.display=on&&r.kind!=="done"?"":"none";$("ok").textContent=t.done;$("re").style.display=S.live&&has?"":"none";$("re").textContent=t.re;$("ex").style.background=S.panic?"var(--red)":"";$("ex").style.color=S.panic?"#fff":"var(--red)";$("go").style.display=!on&&has?"":"none";$("go").textContent=t.go}
+async function poll(){try{const r=await fetch("state",{cache:"no-store"});if(!r.ok)throw 0;S=await r.json();fails=0;ui();
+if(S.map){if(S.map.ver!==ver){const same=ver&&ver.split("/")[0]===S.map.ver.split("/")[0];ver=S.map.ver;W.style.width=S.map.w+"px";W.style.height=S.map.h+"px";$("img").src="map.jpg?v="+encodeURIComponent(ver);if(!same)fit()}
+const k=S.raid.index!=null&&S.raid.x!=null?S.raid.index+"/"+S.raid.x:S.live?"l"+S.live.x:"";if(k&&k!==target){target=k;S.raid.x!=null&&k[0]!=="l"?center(S.raid.x,S.raid.y):center(S.live.x,S.live.y)}draw()}}catch(e){if(++fails>3){$("offt").textContent=(T[navigator.language.slice(0,2)]||T.en).off;$("off").style.display="grid"}}}
+(async function loop(){await poll();setTimeout(loop,document.hidden?4000:1000)})();
+const pt=new Map();let pd=0;const M=$("map");
+M.onpointerdown=e=>{M.setPointerCapture(e.pointerId);pt.set(e.pointerId,[e.clientX,e.clientY]);pd=0};
+M.onpointermove=e=>{const o=pt.get(e.pointerId);if(!o)return;if(pt.size===1){x+=e.clientX-o[0];y+=e.clientY-o[1]}pt.set(e.pointerId,[e.clientX,e.clientY]);if(pt.size===2){const[a,b]=[...pt.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),cx=(a[0]+b[0])/2,cy=(a[1]+b[1])/2;if(pd)zoom(cx,cy,d/pd);pd=d}apply()};
+M.onpointerup=M.onpointercancel=e=>{pt.delete(e.pointerId);pd=0};
+function zoom(cx,cy,f){const n=Math.max(min*.6,Math.min(min*24,z*f)),k=n/z;x=cx-(cx-x)*k;y=cy-(cy-y)*k;z=n}
+M.addEventListener("wheel",e=>{e.preventDefault();zoom(e.clientX,e.clientY,Math.pow(1.0016,-e.deltaY));apply()},{passive:false});
+$("ex").onclick=()=>cmd("exit");$("ok").onclick=()=>cmd("next");$("back").onclick=()=>cmd("back");$("re").onclick=()=>cmd("replan");$("go").onclick=()=>cmd("raid");$("up").onclick=()=>cmd("floorUp");$("down").onclick=()=>cmd("floorDown");$("loc").onclick=()=>S&&S.live?center(S.live.x,S.live.y):fit();
+addEventListener("resize",()=>draw());let wl;const wake=async()=>{try{wl=await navigator.wakeLock.request("screen")}catch(e){}};document.addEventListener("visibilitychange",()=>document.hidden||wake());wake();
+</script></body></html>

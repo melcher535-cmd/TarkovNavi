@@ -1,0 +1,162 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "de.deadcliff.tarkovnavi",
+  "Name": "Tarkov Navi",
+  "Version": "1.1.0.0",
+  "Author": "Deadcliff",
+  "Description": "Steuert Tarkov Navi: nächster Stopp, Raid-Timer, Etagen, Sprachansagen.",
+  "Category": "Tarkov Navi",
+  "CategoryIcon": "img/category",
+  "Icon": "img/plugin",
+  "CodePath": "bin/plugin.js",
+  "Nodejs": {
+    "Version": "24"
+  },
+  "SDKVersion": 2,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Actions": [
+    {
+      "UUID": "de.deadcliff.tarkovnavi.raid",
+      "Name": "Raid-Timer",
+      "Tooltip": "Startet den Raid-Modus und zeigt die Restzeit",
+      "Icon": "img/raid",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "de.deadcliff.tarkovnavi.next",
+      "Name": "Nächster Stopp",
+      "Tooltip": "Zeigt Stopp und Entfernung, Druck = geschafft",
+      "Icon": "img/next",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "de.deadcliff.tarkovnavi.back",
+      "Name": "Stopp zurück",
+      "Tooltip": "Einen Stopp zurück",
+      "Icon": "img/back",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "de.deadcliff.tarkovnavi.replan",
+      "Name": "Ab hier planen",
+      "Tooltip": "Route ab deiner Position neu berechnen",
+      "Icon": "img/replan",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "de.deadcliff.tarkovnavi.floorup",
+      "Name": "Etage hoch",
+      "Tooltip": "Eine Etage höher",
+      "Icon": "img/floorup",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "de.deadcliff.tarkovnavi.floordown",
+      "Name": "Etage runter",
+      "Tooltip": "Eine Etage tiefer",
+      "Icon": "img/floordown",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "de.deadcliff.tarkovnavi.voice",
+      "Name": "Sprachansagen",
+      "Tooltip": "Ansagen an oder aus",
+      "Icon": "img/voice",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "de.deadcliff.tarkovnavi.clock",
+      "Name": "Tarkov-Uhr",
+      "Tooltip": "Beide Ingame-Zeiten",
+      "Icon": "img/clock",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "de.deadcliff.tarkovnavi.exit",
+      "Name": "Notausgang",
+      "Tooltip": "Direkter Weg zum nächsten Extract, nochmal drücken: zurück zur Route",
+      "Icon": "img/exit",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/key",
+          "ShowTitle": false
+        }
+      ]
+    }
+  ]
+}

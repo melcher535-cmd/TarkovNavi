@@ -1,0 +1,9 @@
+PySide6_Essentials==6.9.3  # Oberfläche (Qt Quick)
+Pillow>=10.0              # Bilder, Screenshot für die Extract-Erkennung
+pytesseract>=0.3          # Extract-Erkennung (Engine liegt in vendor/tesseract)
+keyboard>=0.13            # globaler Doppel-O-Hotkey
+segno>=1.6                # QR-Code für die Handy-Karte
+dnfile==0.18.0            # Kennung installierter SPT-Mods aus ihren DLLs lesen
+# Nur zum Bauen/Testen:
+pyinstaller>=6.0
+pytest>=8.0
