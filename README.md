@@ -5,6 +5,10 @@ Quest and story route planner for Escape from Tarkov, with an optional compass p
 
 ![Aerial map](docs/aerial.jpg)
 
+## Download
+
+Get the exe and the SPT plugin from [Releases](https://github.com/melcher535-cmd/TarkovNavi/releases/latest). The files are built by GitHub Actions from this source code.
+
 ## Features
 
 - **Route planning** for quests and story objectives with spawn, extract, raid timer and voice announcements

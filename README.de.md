@@ -109,8 +109,9 @@ Der Dienst hält alles nur im Arbeitsspeicher, Räume verfallen nach 12 Stunden.
 
 ## Neue Version veröffentlichen
 
-`src/version.py` erhöhen, bauen, dann `python server/veroeffentlichen.py 4.0.1 dist/TarkovNav.exe release`. Die Exe und
-`latest.json` aus dem Ordner `release` an ein GitHub-Release hängen. Woher die App Updates holt, steht in `assets/endpoints.json`.
+`src/version.py` erhöhen, `docs/release-notes.md` anpassen und hochladen (oder Actions → Release → Run workflow).
+GitHub testet, baut die Exe und legt einen Entwurf unter Releases an, den man nur noch veröffentlicht. Woher die App Updates
+holt, steht in `assets/endpoints.json`.
 
 ## Bekannte Grenzen
 
