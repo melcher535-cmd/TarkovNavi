@@ -4,7 +4,7 @@
 - **SPT compass plugin:** `TarkovNavi-SPT-1.0.0.zip`. Extract it into your SPT folder (SPT 5.0).
 - `latest.json` is only used by the in-app update.
 
-Windows may warn about an unknown publisher because the exe is not signed. It was built by GitHub Actions from the source code of this release.
+Windows may warn about an unknown publisher because the exe is not signed. You can build it yourself from the source code, see the README.
 
 ## What's in it
 
