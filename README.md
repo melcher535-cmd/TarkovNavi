@@ -9,6 +9,17 @@ Quest and story route planner for Escape from Tarkov, with an optional compass p
 
 Get the exe and the SPT plugin from [Releases](https://github.com/melcher535-cmd/TarkovNavi/releases/latest). They are built from this source code, see [Build](#build).
 
+## Quick start
+
+1. Download the exe and start it. There is no installer.
+2. The app starts in German. Click the settings button at the top right and set **Sprache** to **English**.
+3. Pick a map, choose PMC or Scav and click your spawn point.
+4. Tick quests in the **Quests** tab, or story objectives in **Story**.
+5. Click **Plan route**, then **Start raid** when you are in the game.
+6. Press the screenshot key of the game to see your position on the map.
+
+**[Read the full user guide](docs/GUIDE.md)** for all functions, squad server, SPT compass and troubleshooting.
+
 ## Features
 
 - **Route planning** for quests and story objectives with spawn, extract, raid timer and voice announcements
@@ -20,10 +31,10 @@ Get the exe and the SPT plugin from [Releases](https://github.com/melcher535-cmd
 - **Phone map**, Stream Deck plugin, mini window for a second screen
 - German and English, dark and light mode
 
-| Raid | Loadout |
+| Raid | Roadmap |
 |---|---|
-| ![Raid](docs/raid.jpg) | ![Loadout](docs/loadout.jpg) |
-| ![Shots](docs/shots.jpg) | ![Mods](docs/mods.jpg) |
+| ![Raid](docs/raid.jpg) | ![Roadmap](docs/roadmap.jpg) |
+| ![Ammo](docs/ammo.jpg) | ![Mods](docs/mods.jpg) |
 
 ## SPT plugin
 
