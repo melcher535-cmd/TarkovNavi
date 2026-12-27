@@ -8,7 +8,7 @@ Everything you need to plan, run and review raids with Tarkov Navi. For a short 
 
 1. Start `TarkovNav-<version>.exe`. There is no installer. Windows may warn about an unknown publisher because the exe is not signed.
 2. The app starts in German. Click the settings button at the top right, then under **Allgemein** set **Sprache** to **English**.
-3. In **Settings → General** choose your faction and game mode (PvP, PvE or SPT). Each mode keeps its own progress.
+3. In **Settings → General** choose your faction and game mode (PvP, PvE, Season or SPT). Each mode keeps its own quests and progress. The Season mode starts from zero with every new season, just like the seasonal character.
 4. In **Settings → Game** check that your game folder was found. If not, use **Choose another folder**.
 5. Optional: **Import from logs** marks quests as completed that the game logs already know. **Include pre-1.0** also reads older logs. Only use it if your progress survived the wipe.
 6. Set **Your level** on the start page so that the list of available quests is right.
@@ -61,6 +61,8 @@ Click **Start raid** in the Route tab and check the preview. The app then leads 
 - The button next to it opens the **mini window** for a second screen.
 - Change the look in Settings → Design → **Map style**. **Satellite** loads sharper pictures when you zoom in.
 
+**End of the Line** has no map picture yet. The app shows an estimated layout with extracts, transit and spawns.
+
 ![Satellite style, zoomed in](aerial.jpg)
 
 ## Quests, story and roadmap
@@ -68,7 +70,8 @@ Click **Start raid** in the Route tab and check the preview. The app then leads 
 - Click a quest to see objectives, required keys and items, guide and pictures. **Mark done** completes it, **Add to route** selects it.
 - **Story** lists all chapters with start condition, guide and progress. In "The Ticket" you choose your ending and only see its objectives.
 - **Roadmap** shows every quest you still need for Kappa or any other quest and which next steps unlock the most.
-- Some objectives only work at a certain in-game time. The app shows when that is. Both current Tarkov times are at the top.
+- **New quests after a patch** come from the wiki until tarkov.dev has them. Until then you have to mark them as done yourself. Quests that only exist in the current season only show up in the Season mode.
+- Some objectives only work at a certain in-game time. The app shows when that is. Both current Tarkov times are at the top. The live game and SPT use different clocks, the app follows the selected mode. If the game shows another time, use Settings → General → **Adjust Tarkov clock**.
 
 ![Roadmap](roadmap.jpg)
 
@@ -107,7 +110,9 @@ Weapon values do not include skills. Flea market prices do not include the fee.
 
 ## Diary
 
-Raids appear automatically with map and duration. The live game does not log the outcome, so you mark **Survived**, **Run-through** or **Died** yourself. **Watch path** replays your positions.
+Raids appear automatically with map and duration. The live game does not log the outcome, so you mark **Survived**, **Run-through** or **Died** yourself. **Watch path** replays your positions. Hover an entry to remove it.
+
+**Match with the game:** the logs only go back as far as the game keeps them, so older raids are missing. To get the real totals, open the *Overall* statistics in the game, press Win+Shift+S, select the whole statistics panel, then click **Match with the game → Read from clipboard**. This needs the English game language. You can also type the numbers. New raids are added from then on, separately for each mode.
 
 The **Ledger** compares what you took in with what you brought out and shows which map pays. There are also achievements and a weekly review that you can save as a picture.
 
@@ -176,6 +181,8 @@ In SPT mode there is a **Mods** tab. It compares your installed mods with sp-mod
 | Problem | Solution |
 |---|---|
 | Tarkov not found | Settings → Game → **Choose another folder**, then pick your Escape from Tarkov or SPT folder |
+| Raid count is lower than in the game | Diary → **Match with the game** |
+| Clock is wrong | check the game mode, then Settings → General → **Adjust Tarkov clock** |
 | Wrong game mode | choose it in Settings → General and turn off **Switch mode when a game starts** in Settings → Game |
 | Position does not appear | press the screenshot key that is set in the game controls. The game must save a new file |
 | No extracts detected | double-tap O again and keep the extract list on screen for a moment |
