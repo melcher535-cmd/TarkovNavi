@@ -168,6 +168,19 @@ def test_modes_quests_and_new_season(app_):
     assert not b._done and b.s["season"] == 3
 
 
+def test_season_map_only_in_season(app_):
+    b, _ = app_
+    m = {"name": "End of the Line", "id": "end-of-the-line", "players": "", "duration": 40}
+    b._apply(data([]) | {"maps": [m, m | {"id": "customs", "name": "Customs"}]})
+    seen = {}
+    for mode in ("pvp", "pve", "spt", "season"):
+        b.setGameMode(mode)
+        seen[mode] = [x["id"] for x in b.mapList]
+    assert seen["season"] == ["end-of-the-line", "customs"] and seen["pvp"] == seen["pve"] == seen["spt"] == ["customs"]
+    b.setGameMode("pve")
+    assert b._mapname("end-of-the-line") == "End of the Line"
+
+
 def test_clock_live_and_spt(app_, monkeypatch):
     b, _ = app_
     import backend
