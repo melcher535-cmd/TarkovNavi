@@ -61,7 +61,7 @@ Click **Start raid** in the Route tab and check the preview. The app then leads 
 - The button next to it opens the **mini window** for a second screen.
 - Change the look in Settings → Design → **Map style**. **Satellite** loads sharper pictures when you zoom in.
 
-**End of the Line** has no map picture yet. The app shows an estimated layout with extracts, transit and spawns.
+**End of the Line** is only available in the Season mode and has no map picture yet. The app shows an estimated layout with extracts, transit and spawns.
 
 ![Satellite style, zoomed in](aerial.jpg)
 
@@ -70,7 +70,7 @@ Click **Start raid** in the Route tab and check the preview. The app then leads 
 - Click a quest to see objectives, required keys and items, guide and pictures. **Mark done** completes it, **Add to route** selects it.
 - **Story** lists all chapters with start condition, guide and progress. In "The Ticket" you choose your ending and only see its objectives.
 - **Roadmap** shows every quest you still need for Kappa or any other quest and which next steps unlock the most.
-- **New quests after a patch** come from the wiki until tarkov.dev has them. Until then you have to mark them as done yourself. Quests that only exist in the current season only show up in the Season mode.
+- **New quests after a patch** come from the wiki until tarkov.dev has them. Until then you have to mark them as done yourself. New season quests only show up in the Season mode.
 - Some objectives only work at a certain in-game time. The app shows when that is. Both current Tarkov times are at the top. The live game and SPT use different clocks, the app follows the selected mode. If the game shows another time, use Settings → General → **Adjust Tarkov clock**.
 
 ![Roadmap](roadmap.jpg)
