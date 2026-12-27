@@ -247,6 +247,13 @@ Window {
         Btn { visible: App.imageState === "error"; text: App.t.retry; onClicked: App.retryImage() }
     }
 
+    Rectangle {
+        visible: win.hasMap && App.mapInfo.sketch === true && App.imageState === "ready" && !App.mode && App.raid.index === undefined
+        anchors { bottom: parent.bottom; bottomMargin: 20 } x: map.insetLeft + (map.width - map.insetLeft - map.insetRight - width) / 2
+        width: sk.width + 32; height: 32; radius: 16; color: Theme.popover
+        Txt { id: sk; anchors.centerIn: parent; text: App.t.sketchHint; size: 12; color: Theme.secondary }
+    }
+
     Glass {
         id: inspector
         visible: win.hasDetail; backdrop: win.hasMap ? map : picker; radius: 24

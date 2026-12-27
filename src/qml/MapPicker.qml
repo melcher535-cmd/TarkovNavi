@@ -25,7 +25,7 @@ Item {
                     Row {
                         spacing: 12
                         Txt { text: App.t.chooseMap; size: 34; weight: Font.Bold }
-                        Tag { anchors.verticalCenter: parent.verticalCenter; text: ({ pve: "Live · PvE", pvp: "Live · PvP", spt: "SPT" })[App.gameMode]; tint: App.gameMode === "spt" ? Theme.purple : Theme.green }
+                        Tag { anchors.verticalCenter: parent.verticalCenter; text: App.gameMode === "spt" ? "SPT" : "Live · " + App.modeName; tint: App.gameMode === "spt" ? Theme.purple : Theme.green }
                     }
                     Txt { text: App.t.chooseMapSub; size: 15; color: Theme.secondary }
                 }

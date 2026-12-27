@@ -5,6 +5,7 @@ import "."
 Column {
     id: p
     readonly property var d: App.diary
+    readonly property var st: d.stats || ({})
     readonly property color card: Theme.dark ? "#29292d" : "#ffffff"
     spacing: 16
     onVisibleChanged: if (visible) App.syncDiary()
@@ -21,10 +22,18 @@ Column {
     }
     Row {
         spacing: 14
-        Stat { label: App.t.diaryRaids + " " + ({ pve: "PvE", pvp: "PvP", spt: "SPT" })[App.gameMode]; value: p.d.count; sub: p.d.week + " " + App.t.diaryWeek }
-        Stat { label: App.t.diaryTime; value: p.hours(p.d.minutes); sub: "" }
-        Stat { label: App.t.diaryAvg; value: p.d.average + " min"; sub: "" }
-        Stat { label: App.t.diaryRate; value: p.d.rate < 0 ? "–" : p.d.rate + " %"; sub: p.d.rate < 0 ? App.t.diaryMark : App.t.diaryOf.replace("{}", p.d.marked) }
+        Stat { label: App.t.diaryRaids + " " + App.modeName; value: p.st.raids || p.d.count; sub: p.st.raids ? App.t.statLogged.replace("{}", p.d.count) : p.d.week + " " + App.t.diaryWeek }
+        Stat { label: App.t.diaryTime; value: p.hours(p.d.minutes); sub: App.t.diaryLogged }
+        Stat { label: App.t.diaryAvg; value: p.d.average + " min"; sub: App.t.diaryLogged }
+        Stat { label: App.t.diaryRate; value: p.st.raids ? p.st.rate + " %" : p.d.rate < 0 ? "–" : p.d.rate + " %"; sub: p.st.raids ? p.st.ok + " · KIA " + p.st.dead + " · RT " + p.st.run : p.d.rate < 0 ? App.t.diaryMark : App.t.diaryOf.replace("{}", p.d.marked) }
+    }
+    Item {
+        width: parent.width; height: 34
+        Row { spacing: 12; anchors.verticalCenter: parent.verticalCenter
+            Btn { id: sb; text: App.t.statBtn; icon: "scan-text"; onClicked: stats.toggle()
+                StatsPop { id: stats; objectName: "stats"; y: parent.height + 8 } }
+            Txt { visible: !!p.st.raids; anchors.verticalCenter: parent.verticalCenter; size: 12; color: Theme.secondary; text: App.t.statFrom.replace("{}", p.st.when || "") } }
+        Btn { visible: App.dropped; anchors.right: parent.right; text: App.t.undrop; style: "plain"; onClicked: App.undropRaid() }
     }
     Empty { visible: p.d.count === 0; width: parent.width; topPadding: 50; icon: "notebook-pen"; title: App.t.diaryNone; sub: App.t.diaryNoneSub }
     Row {
@@ -60,6 +69,7 @@ Column {
                 id: r
                 required property var modelData
                 width: lv.width - 12; height: 62; radius: 18; color: p.card; border.width: 1; border.color: Theme.separator
+                HoverHandler { id: rh }
                 Column {
                     anchors { left: parent.left; leftMargin: 18; right: mk.left; rightMargin: 12; verticalCenter: parent.verticalCenter } spacing: 3
                     Txt { text: r.modelData.map + "  ·  " + r.modelData.minutes + " min" + (r.modelData.stops ? "  ·  " + r.modelData.stops + " " + (r.modelData.stops === 1 ? App.t.stop : App.t.stops) : ""); weight: Font.DemiBold; size: 14; width: parent.width; elide: Text.ElideRight }
@@ -68,6 +78,7 @@ Column {
                 Row {
                     id: mk
                     anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } spacing: 6
+                    Btn { opacity: rh.hovered ? 1 : 0; icon: "trash-2"; Accessible.name: App.t.drop; ToolTip.visible: dh.hovered; ToolTip.text: App.t.drop; ToolTip.delay: 400; HoverHandler { id: dh } onClicked: { lv.keep = lv.contentY; App.dropRaid(r.modelData.id) } }
                     Btn { visible: r.modelData.trail; icon: "play"; text: App.t.trailSee; size: 11; onClicked: App.replayRaid(r.modelData.id) }
                     Repeater {
                         model: [{ k: "ok", i: "check", c: Theme.green, t: App.t.survived }, { k: "run", i: "footprints", c: Theme.orange, t: App.t.runthrough }, { k: "dead", i: "skull", c: Theme.red, t: App.t.died }]
