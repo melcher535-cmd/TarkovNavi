@@ -18,6 +18,7 @@ import gamewatch
 import endpoints
 import i18n
 import mapimage
+import newquests
 import route_planner
 import squad
 from story import ENDINGS
@@ -34,9 +35,12 @@ DEFAULTS = {
     "notes": [], "ownKeys": [], "alerts": [], "hours": 2.0, "traderLv": 4, "discordId": "", "discord": False, "unlocked": [],
     "sptLink": True, "sptAuto": True, "priceKey": "", "timers": [], "restock": [], "exp": 0, "levelGoal": 0,
     "deathLayer": True, "shot": {}, "outfit": {"budget": 250000, "style": "balanced"}, "seenChanges": 0.0, "mini": False,
+    "season": 0, "seasonFix": False, "clockShift": 0, "gameStats": {},
 }
 # Je Spielmodus (PvP/PvE) getrennt geführter Fortschritt
-PER_MODE = ("quests", "done", "active", "storyDone", "storyRoute", "level", "have", "hideout", "exp", "levelGoal")
+PER_MODE = ("quests", "done", "active", "storyDone", "storyRoute", "level", "have", "hideout", "exp", "levelGoal", "gameStats")
+SEASON_MAPS = {"end-of-the-line"}   # nur mit dem Season-Charakter zu betreten
+MODE_NAMES = {"pvp": "PvP", "pve": "PvE", "season": "PvP Season", "spt": "SPT"}
 SQUAD_COLORS = ["#ff9f0a", "#64d2ff", "#ff375f", "#30d158"]
 TRADER_COLORS = {"Prapor": "#c0564b", "Therapist": "#3f9a86", "Fence": "#7d7f86", "Skier": "#4a7fc1",
                  "Peacekeeper": "#4c8f57", "Mechanic": "#8a6bc4", "Ragman": "#c28a3a", "Jaeger": "#6f8a3c",
@@ -131,6 +135,7 @@ class Backend(QObject):
 
         self.d: dict = {"maps": [], "tasks": [], "story": [], "time": 0}
         self._maps, self._tasks, self._objs = {}, {}, {}
+        self._all_tasks: list[dict] = []
         self._loading, self._progress, self._error = False, 0.0, ""
         self._map: dict | None = None
         self._geo: dict = {}
@@ -239,23 +244,24 @@ class Backend(QObject):
         return mapimage.to_px(self._map["cfg"], self._geo, pos["x"], pos["z"])
 
     def _mapname(self, mid: str) -> str:
-        return self._maps[mid]["name"] if mid in self._maps else mid
+        return next((m["name"] for m in self.d["maps"] if m["id"] == mid), mid)
 
     # ---------- Daten ----------
     def _apply(self, d: dict):
-        old = set(self._tasks)
-        self.d = d
+        old = {t["id"] for t in self._all_tasks}
+        self._all_tasks, self.d = d["tasks"], d
         self._maps = {m["id"]: m for m in d["maps"]}
         for t in d["tasks"]:  # Questnamen immer im englischen Original; der deutsche bleibt nur für die Suche
             en = t["name"]["en"]
             t["name"] = {"en": en, "de": en, "alt": t["name"].get("alt") or t["name"]["de"]}
-        self._tasks = {t["id"]: t for t in d["tasks"]}
+        fresh = list(dict.fromkeys(t["id"] for t in self._all_tasks if t["id"] not in old)) if old else []
+        self._adopt_ids()
+        self._check_season(d.get("season") or {})
+        self._pick_tasks()
         self._objs = {o["id"]: (c, o) for c in d["story"] for o in c["objectives"]}
-        fresh = [t["id"] for t in d["tasks"] if t["id"] not in old] if old else []
         if fresh:
             self.s["newQuests"] = fresh
             self._save_timer.start()
-        self._sel &= set(self._tasks)
         self._error = ""
         self.dataChanged.emit()
         if self._map:
@@ -264,6 +270,61 @@ class Backend(QObject):
             self._route = {}
             self._map_updated()
         self._lists()
+        self._sort_modes()
+
+    def _pick_tasks(self):
+        """Nur Karten und Quests des gewählten Spielmodus. SPT entspricht dem PvP-Stand vor den neuesten Updates."""
+        mode = self.s["mode"]
+        want = "pvp" if mode == "spt" else mode
+        self.d["tasks"] = [t for t in self._all_tasks if want in t.get("modes", (want,)) and not (mode == "spt" and t.get("fromWiki"))]
+        self._tasks = {t["id"]: t for t in self.d["tasks"]}
+        self._sel &= set(self._tasks)
+        self._maps = {m["id"]: m for m in self.d["maps"] if mode == "season" or m["id"] not in SEASON_MAPS}
+
+    def _adopt_ids(self):
+        """tarkov.dev kennt eine Quest jetzt selbst: Fortschritt von der Wiki-Kennung auf die echte umschreiben."""
+        real = {newquests.stand_in(t["name"]["en"]): t["id"] for t in self._all_tasks if not t.get("fromWiki")}
+        if not real.keys() & {i for box in (self._sel, self._done, self._active, *(b.get(k, ()) for b in self.s["stash"].values() for k in ("quests", "done", "active"))) for i in box}:
+            return
+        self._sel, self._done, self._active = ({real.get(i, i) for i in box} for box in (self._sel, self._done, self._active))
+        for b in self.s["stash"].values():
+            for k in ("quests", "done", "active"):
+                b[k] = sorted({real.get(i, i) for i in b.get(k, ())})
+        self._touch()
+
+    def _check_season(self, season: dict):
+        """Neue Season: Der Season-Charakter fängt im Spiel bei null an, also auch hier."""
+        n, before = season.get("n", 0), self.s["season"]
+        if not n or n == before:
+            return
+        self.s["season"] = n
+        if before and n > before:
+            self.s["stash"].pop("season", None)
+            if self.s["mode"] == "season":
+                for k in PER_MODE:
+                    self.s[k] = json.loads(json.dumps(DEFAULTS[k]))
+                self._load_progress()
+            self.toast.emit(f"Season {n}: {season.get('name', '')}")
+        self._save_timer.start()
+
+    def _sort_modes(self):
+        """Einmalig: Bis 4.0 kannte die App PvP Season nicht und schrieb deren Quests dem falschen Modus zu."""
+        dirs = list(self._watch.dirs) if self._watch else []
+        if self.s["seasonFix"] or not dirs or not self._all_tasks:
+            return
+        self.s["seasonFix"], start = True, (self.d.get("season") or {}).get("start", 0)
+
+        def ok(both):
+            now, ever = both
+            for mode in ("pve", "pvp"):
+                wrong = set(ever["season"]) - set(ever[mode])
+                if mode == self.s["mode"]:
+                    self._active -= wrong
+                elif mode in self.s["stash"]:
+                    self.s["stash"][mode]["active"] = sorted(set(self.s["stash"][mode].get("active", ())) - wrong)
+            self._take_history({"season": now["season"]})
+            self._progress_changed()
+        self._run(lambda: (gamewatch.history(dirs, season_start=start), gamewatch.history(dirs)), ok, pool="cpu")
 
     @Slot()
     def refresh(self):
@@ -280,7 +341,7 @@ class Backend(QObject):
             self._loading = False
             self._apply(d)
             if had:
-                n = len(set(self.s["newQuests"]) & {t["id"] for t in d["tasks"]} - before)
+                n = len(set(self.s["newQuests"]) & set(self._tasks) - before)
                 self.toast.emit(f"{n} {self._t('newQuests')}" if n else self._t("storyStale" if d["wikiError"] else "refreshed"))
 
         def bad(msg):
@@ -420,11 +481,22 @@ class Backend(QObject):
         if mode != "spt":
             self.s["liveMode"] = mode
         self._load_progress()
+        self._pick_tasks()
+        if self._map and self._map["id"] not in self._maps:
+            self.selectMap("")
         self._setting()
         self._lists()
         self.dataChanged.emit()
         self._stale_route()
         self._redetail()
+
+    clockShift = Property(int, lambda s: s.s["clockShift"], notify=settingsChanged)
+
+    @Slot(int)
+    def setClockShift(self, h):
+        self.s["clockShift"] = max(-11, min(12, h))
+        self._setting()
+        self.clockChanged.emit()
 
     @Slot(str)
     def setEnding(self, v):
@@ -444,11 +516,11 @@ class Backend(QObject):
     @Property("QVariantList", notify=dataChanged)
     def mapList(self):
         out, wins = [], {}
-        for m in self.d["maps"]:
+        for m in self._maps.values():
             wins[m["id"]] = sum(m["id"] in q["maps"] for i in self._sel if (q := self._tasks.get(i))) + sum(
                 m["id"] in {*self._objs[i][1]["maps"], *self.s["pins"].get(i, {})} for i in self._sroute if i in self._objs)
         top = max(wins, key=wins.get, default="")
-        for m in self.d["maps"]:
+        for m in self._maps.values():
             n = sum(1 for q in self.d["tasks"] if m["id"] in q["maps"] and q["id"] not in self._done and self._faction_ok(q))
             st = sum(1 for _, o in self._objs.values() if m["id"] in o["maps"] and o["id"] not in self._sdone)
             out.append({"id": m["id"], "name": m["name"], "quests": n, "story": st, "players": m["players"],
@@ -591,7 +663,7 @@ class Backend(QObject):
         return {"duration": m["duration"] or 0, "players": m["players"], "description": self._n(m["description"]).strip(),
                 "access": [self._n(a) for a in m["access"]], "notes": m["notes"], "wiki": m["wiki"],
                 "bosses": [{"name": self._n(b["name"]), "chance": round(b["chance"] * 100)} for b in m["bosses"]],
-                "unplaced": m["unplaced"]}
+                "unplaced": m["unplaced"], "sketch": bool(m["cfg"].get("sketch"))}
 
     # ---------- Spawn und Extract ----------
     def _spawn_rows(self) -> list[dict]:
@@ -1115,6 +1187,7 @@ class Backend(QObject):
         if kind == "found":
             self._sources = value
             self.liveChanged.emit()
+            self._sort_modes()
         elif kind == "source":
             self._source = value
             if self._session_new and self.s["autoMode"] and self.s["mode"] == "spt" and not next((d["spt"] for d in self._sources if d["path"] == value), True):
@@ -1277,7 +1350,11 @@ class Backend(QObject):
         self._run(lambda: gamewatch.pick_folder(self._t("sourcePick"), owner), ok, lambda _m: self.toast.emit(self._t("sourceNone")), "net")
 
     def _market(self) -> str:
-        return "pve" if self.s["mode"] == "pve" else "pvp"
+        return self.s["mode"] if self.s["mode"] in ("pve", "season") else "pvp"
+
+    @Property(str, notify=settingsChanged)
+    def modeName(self):
+        return MODE_NAMES[self.s["mode"]]
 
     @Slot()
     def replanFromHere(self):
@@ -1293,27 +1370,32 @@ class Backend(QObject):
         dirs = list(self._watch.dirs) if self._watch else []
 
         def ok(hist):
-            n = 0
-            for mode, states in hist.items():
-                for qid, state in states.items():
-                    if qid not in self._tasks:
-                        continue
-                    if mode != self.s["mode"]:
-                        box = self.s["stash"].setdefault(mode, {k: json.loads(json.dumps(DEFAULTS[k])) for k in PER_MODE})
-                        key = {"done": "done", "started": "active"}.get(state)
-                        if key and qid not in box[key] and qid not in box["done"]:
-                            box[key] = [*box[key], qid]
-                            n += 1
-                    elif state == "done" and qid not in self._done:
-                        before = len(self._done)
-                        self._mark_done(qid)
-                        n += len(self._done) - before
-                    elif state == "started" and qid not in self._done | self._active:
-                        self._active.add(qid)
-                        n += 1
+            n = self._take_history(hist)
             self._progress_changed()
             self.toast.emit(f"{n} {self._t('imported')}" if n else self._t("importNone"))
-        self._run(lambda: gamewatch.history(dirs, (0, 0) if before_wipe else (1, 0)), ok, lambda m: self.toast.emit(m))
+        self._run(lambda: gamewatch.history(dirs, (0, 0) if before_wipe else (1, 0), (self.d.get("season") or {}).get("start", 0)), ok, lambda m: self.toast.emit(m))
+
+    def _take_history(self, hist: dict) -> int:
+        """Quest-Stände aus den Logs je Modus eintragen; liefert die Zahl der neuen Einträge."""
+        n, known = 0, {t["id"] for t in self._all_tasks}
+        for mode, states in hist.items():
+            for qid, state in states.items():
+                if qid not in known:
+                    continue
+                if mode != self.s["mode"]:
+                    box = self.s["stash"].setdefault(mode, {k: json.loads(json.dumps(DEFAULTS[k])) for k in PER_MODE})
+                    key = {"done": "done", "started": "active"}.get(state)
+                    if key and qid not in box[key] and qid not in box["done"]:
+                        box[key] = [*box[key], qid]
+                        n += 1
+                elif state == "done" and qid not in self._done:
+                    before = len(self._done)
+                    self._mark_done(qid)
+                    n += len(self._done) - before
+                elif state == "started" and qid not in self._done | self._active:
+                    self._active.add(qid)
+                    n += 1
+        return n
 
     # ---------- Fortschritt und Raid-Plan ----------
     @Property("QVariantMap", notify=dataChanged)
@@ -1655,14 +1737,16 @@ class Backend(QObject):
                     "x": end["x"], "y": end["y"], "floor": 0, "nr": 0}
         return {**base, "kind": "done", "text": self._t("raidDone"), "sub": "", "dist": 0, "nr": 0}
 
-    @staticmethod
-    def _ingame() -> list[int]:
-        a = int(time.time() * 7 + 3 * 3600) % 86400
+    def _ingame(self) -> list[int]:
+        """Beide Ingame-Zeiten in Sekunden. Tarkov läuft siebenmal so schnell wie die echte Uhr. Der SPT-Server rechnet ab
+        Moskauer Zeit (WeatherHelper.GetInRaidTime), das Live-Spiel tut das nicht mehr."""
+        ahead = 3 if self.s["mode"] == "spt" else 0
+        a = int(time.time() * 7 + (ahead + self.s["clockShift"]) * 3600) % 86400
         return [a, (a + 43200) % 86400]
 
     @Property("QVariantMap", notify=clockChanged)
     def clock(self):
-        """Ingame-Uhren: Tarkov läuft siebenmal so schnell, verankert an Moskauer Zeit (UTC+3)."""
+        """Ingame-Uhren, passend zu Live-Spiel oder SPT."""
         day = 24 * 3600
         a = self._ingame()[0]
         fmt = [f"{t // 3600:02d}:{t % 3600 // 60:02d}" for t in (a, (a + day // 2) % day)]

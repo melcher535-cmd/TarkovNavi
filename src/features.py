@@ -8,9 +8,10 @@ import shutil
 import time
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
-from PySide6.QtGui import QDesktopServices, QGuiApplication
+from PySide6.QtGui import QDesktopServices, QGuiApplication, QImage
 
 import data_fetch
+import gamestats
 import gamewatch
 import localapi
 import mapimage
@@ -24,6 +25,7 @@ PING_TTL = 90
 PINGS = {"meet": ("#0a84ff", "flag", "!"), "enemy": ("#ff453a", "skull", "✕"), "loot": ("#ffb000", "package", "$"), "help": ("#30d158", "users", "+")}
 NODE_W, NODE_H, GAP_X, GAP_Y = 212, 62, 60, 14
 MAX_DIARY = 3000
+GONE = "weg"   # Modus ausgeblendeter Tagebuch-Einträge
 
 
 class Features(Backend):
@@ -38,6 +40,7 @@ class Features(Backend):
     prefsChanged = Signal()
     packChanged = Signal()
     nextChanged = Signal()
+    statsRead = Signal("QVariantMap")
 
     def __init__(self, parent=None, autoload=True):
         self._voice = Voice()
@@ -49,6 +52,7 @@ class Features(Backend):
         self._log: dict | None = None       # laufender Raid im Tagebuch
         self._diary: list[dict] = []
         self._diary_synced = False
+        self._dropped = ""
         self._up: dict = {"state": "", "version": "", "progress": 0.0}
         self._manifest: dict | None = None
         self._local = self._lan = None
@@ -239,9 +243,9 @@ class Features(Backend):
         def ok(found):
             n, starts = 0, [r["start"] for r in self._diary] + ([self._log["start"]] if self._log else [])
             for r in found:
-                for old in self._diary:  # Raids aus 3.0 trennten SPT noch nicht ab
-                    if r["mode"] == "spt" != old["mode"] and abs(r["start"] - old["start"]) < 240:
-                        old["mode"], n = "spt", n + 1
+                for old in self._diary:  # Das Log weiß es genau; ältere Fassungen kannten SPT und PvP Season nicht
+                    if old["mode"] not in (r["mode"], GONE) and abs(r["start"] - old["start"]) < 240:
+                        old["mode"], n = r["mode"], n + 1
                 mid = self.d.get("presets", {}).get(r["preset"])
                 if mid and not any(abs(r["start"] - s) < 240 for s in starts):
                     self._diary.append({"id": f"log{r['start']}", "start": r["start"], "minutes": r["minutes"], "map": mid, "mode": r["mode"],
@@ -254,6 +258,7 @@ class Features(Backend):
     @Property("QVariantMap", notify=diaryChanged)
     def diary(self):
         mode = [r for r in self._diary if r["mode"] == self.s["mode"]]
+        stats = self._game_stats(mode)
         rows = [{"id": r["id"], "map": self._mapname(r["map"]), "minutes": r["minutes"], "stops": r.get("stops", 0), "result": r.get("result", ""), "trail": len(r.get("trail", [])) > 1,
                  "when": time.strftime("%d.%m. %H:%M", time.localtime(r["start"])),
                  "quests": ", ".join(self._n(self._tasks[q]["name"]) for q in r.get("quests", []) if q in self._tasks)} for r in reversed(mode[-150:])]
@@ -265,10 +270,77 @@ class Features(Backend):
         top = max((e[0] for e in per.values()), default=1)
         marked = [r["result"] for r in mode if r.get("result")]
         week = time.time() - 7 * 86400
-        return {"rows": rows, "count": len(mode), "minutes": sum(r["minutes"] for r in mode), "average": round(sum(r["minutes"] for r in mode) / len(mode)) if mode else 0,
+        return {"rows": rows, "stats": stats, "count": len(mode), "minutes": sum(r["minutes"] for r in mode), "average": round(sum(r["minutes"] for r in mode) / len(mode)) if mode else 0,
                 "week": sum(r["start"] > week for r in mode), "marked": len(marked),
                 "rate": round(100 * sum(m in ("ok", "run") for m in marked) / len(marked)) if marked else -1,
                 "maps": [{"name": self._mapname(m), "count": n, "average": round(t / n), "f": n / top} for m, (n, t) in sorted(per.items(), key=lambda x: -x[1][0])]}
+
+    def _game_stats(self, mode: list[dict]) -> dict:
+        """Statistik des Spiels, fortgeschrieben mit den Raids seit dem Ablesen."""
+        g = self.s["gameStats"]
+        if not g.get("raids"):
+            return {}
+        later = [r for r in mode if r["start"] > g["at"]]
+        n = {k: g.get(k, 0) + sum(r.get("result") == k for r in later) for k in ("ok", "dead", "run")}
+        known = sum(bool(r.get("result")) for r in later)
+        return {"raids": g["raids"] + len(later), **n, "rate": 100 * n["ok"] // max(1, g["raids"] + known), "logged": len(mode), "later": len(later),
+                "when": time.strftime("%d.%m.%Y %H:%M", time.localtime(g["at"]))}
+
+    @Property("QVariantMap", notify=diaryChanged)
+    def gameStats(self):
+        return {k: self.s["gameStats"].get(k, 0) for k in gamestats.FIELDS}
+
+    @Slot("QVariantMap")
+    def setGameStats(self, v):
+        v = {k: max(0, min(99999, int(v.get(k) or 0))) for k in gamestats.FIELDS}
+        if v["raids"] and not gamestats.fits(v):
+            self.toast.emit(self._t("statSum"))
+            return
+        self.s["gameStats"] = v | {"at": round(time.time())} if v["raids"] else {}
+        self._touch()
+        self.diaryChanged.emit()
+
+    @Slot()
+    def readGameStats(self):
+        """Statistikseite aus dem Bild in der Zwischenablage lesen."""
+        img = QGuiApplication.clipboard().image()
+        if img.isNull():
+            self.toast.emit(self._t("statNoPic"))
+            return
+        from PIL import Image
+        img = img.convertToFormat(QImage.Format.Format_RGB888)
+        pic = Image.frombytes("RGB", (img.width(), img.height()), bytes(img.constBits()), "raw", "RGB", img.bytesPerLine())
+
+        def ok(v):
+            if not v:
+                self.toast.emit(self._t("statUnread"))
+            elif not v["sure"]:
+                self.statsRead.emit(v)
+                self.toast.emit(self._t("statCheck"))
+            else:
+                self.setGameStats(v)
+                self.statsRead.emit(v)
+                self.toast.emit(self._t("statDone"))
+        self._run(lambda: gamestats.read(pic), ok, lambda _m: self.toast.emit(self._t("statUnread")), "cpu")
+
+    @Slot(str)
+    def dropRaid(self, i):
+        """Eintrag ausblenden. Er bleibt gemerkt, damit ihn das Log nicht wieder nachträgt."""
+        for r in self._diary:
+            if r["id"] == i:
+                r["was"], r["mode"] = r["mode"], GONE
+                self._dropped = i
+        self._save_diary()
+
+    @Slot()
+    def undropRaid(self):
+        for r in self._diary:
+            if r["id"] == self._dropped and r["mode"] == GONE:
+                r["mode"] = r.pop("was", self.s["mode"])
+        self._dropped = ""
+        self._save_diary()
+
+    dropped = Property(bool, lambda s: bool(s._dropped), notify=diaryChanged)
 
     @Slot(str, str)
     def markRaid(self, i, result):

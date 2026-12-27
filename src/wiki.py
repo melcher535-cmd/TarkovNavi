@@ -97,6 +97,12 @@ def category_members(cat: str) -> list[str]:
     return [m["title"] for m in q["query"]["categorymembers"]]
 
 
+def category_since(cat: str, day: str) -> list[str]:
+    """Seiten, die seit dem Tag (JJJJ-MM-TT) in die Kategorie kamen, neueste zuerst."""
+    q = api_get(action="query", list="categorymembers", cmtitle=f"Category:{cat}", cmlimit=500, cmsort="timestamp", cmdir="desc", cmend=f"{day}T00:00:00Z")
+    return [m["title"] for m in q["query"]["categorymembers"]]
+
+
 # ---------- Wikitext ----------
 LINK_RE = re.compile(r"\[\[(?!File:|Image:|Category:)([^\]|#]*)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]", re.I)
 _FILE_RE = re.compile(r"\[\[(?:File|Image):[^\[\]]*(?:\[\[[^\]]*\]\][^\[\]]*)*\]\]", re.I)

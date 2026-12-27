@@ -20,6 +20,7 @@ import price_scan
 import route_planner
 import spt_mods
 import weapons
+from features import GONE
 from sptlink import SptLink
 
 LOOT_KINDS = ("all", "money", "tech", "gear", "med", "keys")
@@ -222,8 +223,8 @@ class Extras(SptLink):
 
     # ---------- Timer ----------
     def _fetch_resets(self):
-        self._resets_at = time.time()
-        market = "pve" if self._market() == "pve" else "regular"
+        self._resets_at, self._resets_for = time.time(), self._market()
+        market = data_fetch.MARKETS[self._market()]
 
         def ok(src):
             rows = src.get("traders", src)
@@ -240,7 +241,7 @@ class Extras(SptLink):
 
     @Slot()
     def openTimers(self):
-        if time.time() - self._resets_at > 300:
+        if time.time() - self._resets_at > 300 or self._resets_for != self._market():
             self._fetch_resets()
 
     @staticmethod
@@ -370,7 +371,7 @@ class Extras(SptLink):
     @Property("QVariantList", notify=armsChanged)
     def bosses(self):
         mobs, where = self._intel.get("mobs", {}), {}
-        for m in self.d["maps"]:
+        for m in self._maps.values():
             for b in m["bosses"]:
                 spots = []
                 for p in b["spots"]:
@@ -424,8 +425,8 @@ class Extras(SptLink):
 
     def _gear_price(self, g, m) -> tuple[int, str]:
         offers = [(rub, f"{t} {lv}") for t, lv, rub in g["b"] if lv <= m.trader]
-        if m.flea and g["f"][m.pve]:
-            offers.append((g["f"][m.pve], self._t("flea")))
+        if m.flea and g["f"][m.mode]:
+            offers.append((g["f"][m.mode], self._t("flea")))
         return min(offers, default=(0, ""))
 
     @Property("QVariantMap", notify=armsChanged)
@@ -571,7 +572,7 @@ class Extras(SptLink):
     def deaths(self):
         if not self._map or not self.s["deathLayer"]:
             return []
-        rows = [r for r in self._diary if r["map"] == self._map["id"] and r.get("death")]
+        rows = [r for r in self._diary if r["map"] == self._map["id"] and r.get("death") and r["mode"] != GONE]
         out = []
         for r in rows[-120:]:
             p = r["death"]

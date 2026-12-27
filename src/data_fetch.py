@@ -20,13 +20,15 @@ from pathlib import Path
 
 import intel
 import mapimage
+import newquests
 import story
 import weapons
 import wiki
 
 JSON_API = "https://json.tarkov.dev"
 MAPS_CFG_URL = "https://raw.githubusercontent.com/the-hideout/tarkov-dev/main/src/data/maps.json"
-SCHEMA = 7
+SCHEMA = 9
+MARKETS = {"pvp": "regular", "pve": "pve", "season": "pvp-season"}   # Spielmodus -> Bereich bei tarkov.dev
 MAX_ITEM_SPOTS = 8  # mehr Fundorte sind kein sinnvolles Routenziel
 
 MERGE = {"night-factory": "factory", "ground-zero-21": "ground-zero", "ground-zero-tutorial": "ground-zero",
@@ -74,7 +76,7 @@ def _map_configs() -> dict[str, dict]:
 
 
 def _load_sources(progress) -> dict:
-    names = ["tasks", "tasks_en", "tasks_de", "maps", "maps_en", "maps_de", "traders", "traders_en",
+    names = [f"{m}/{n}" for m in ("pve", "pvp-season") for n in ("tasks", "tasks_en", "tasks_de")] + ["pvp-season/items"] + ["tasks", "tasks_en", "tasks_de", "maps", "maps_en", "maps_de", "traders", "traders_en",
              "items_en", "items_de", "hideout", "hideout_en", "hideout_de", "regular/items", "pve/items", "barters", "crafts"]
     out: dict = {}
     total = len(names) + 2
@@ -83,21 +85,29 @@ def _load_sources(progress) -> dict:
         jobs[pool.submit(_map_configs)] = "cfg"
         jobs[pool.submit(_wiki_part)] = "wiki"
         for i, f in enumerate(concurrent.futures.as_completed(jobs), 1):
-            out[jobs[f]] = f.result()
+            try:
+                out[jobs[f]] = f.result()
+            except (wiki.FetchError, ValueError):
+                if not jobs[f].startswith("pvp-season/"):   # zwischen zwei Seasons kann der Bereich fehlen
+                    raise
             progress(i / total)
     return out
 
 
 def _wiki_part() -> dict:
     """Das Wiki ist Ergänzung: fällt es aus, laufen Quests und Karten trotzdem."""
-    part: dict = {"story": [], "maps": {}, "error": ""}
+    part: dict = {"story": [], "maps": {}, "error": "", "new": {}, "season": {}}
     try:
         part["story"] = story.fetch_chapters()
         titles = ["Customs", "Factory", "Ground Zero", "Icebreaker", "Interchange", "Lighthouse", "Reserve",
-                  "Shoreline", "Streets of Tarkov", "Terminal", "The Lab", "The Labyrinth", "Woods"]
+                  "Shoreline", "Streets of Tarkov", "Terminal", "The Lab", "The Labyrinth", "Woods", "End of the Line"]
         part["maps"] = wiki.raw_pages(titles + [f"Map:{t}" for t in titles])
     except (wiki.FetchError, KeyError, ValueError) as e:
         part["error"] = str(e)
+    try:
+        part["season"], part["new"] = newquests.fetch()
+    except (wiki.FetchError, KeyError, ValueError) as e:
+        part["error"] = part["error"] or str(e)
     return part
 
 
@@ -141,16 +151,34 @@ def _wiki_map_info(raw: dict[str, str], title: str) -> dict:
     return out
 
 
+def _sketch_cfg(m: dict) -> dict:
+    """Ersatz für Karten, zu denen es noch kein Kartenbild gibt: Maßstab und Grundriss aus den bekannten Punkten."""
+    pts = [p for s in m.get("spawns") or [] if (p := _spot(s.get("position")))]
+    pts += [p for k in ("extracts", "transits") for e in m.get(k) or [] if (p := _spot(e.get("position")))]
+    if len(pts) < 8:
+        return {}
+    turn = m.get("coordinateToCardinalRotation") or 0
+    flat = [mapimage._rot({"coordinateRotation": turn}, p["x"], p["z"]) for p in pts]
+    xs, zs = [p[0] for p in flat], [p[1] for p in flat]
+    f = 200 / max(max(xs) - min(xs), max(zs) - min(zs), 1)
+    return {"transform": [f, 28 - f * min(xs), f, 28 + f * max(zs)], "coordinateRotation": turn, "sketch": [[round(p["x"], 1), round(p["z"], 1)] for p in pts],
+            "bounds": [[max(p["x"] for p in pts), min(p["z"] for p in pts)], [min(p["x"] for p in pts), max(p["z"] for p in pts)]]}
+
+
 def _build_maps(src: dict) -> list[dict]:
     t, items = _Lang(src["maps_en"], src["maps_de"]), _Lang(src["items_en"], src["items_de"])
     raw = src["maps"]["maps"]
     mobs = src["maps"].get("mobs") or {}
     by_name = {m["normalizedName"]: m for m in raw.values()}
     out = []
-    for name, cfg in src["cfg"].items():
+    configs = dict(src["cfg"])
+    for m in raw.values():
+        if m["normalizedName"] not in configs and m["normalizedName"] not in MERGE and (sketch := _sketch_cfg(m)):
+            configs[m["normalizedName"]] = sketch
+    for name, cfg in configs.items():
         cfg = {k: v for k, v in cfg.items() if k in (
             "transform", "coordinateRotation", "bounds", "svgBounds", "svgPath", "svgLayer", "tilePath",
-            "tileSize", "heightRange", "layers", "layerLabel", "labels", "author", "authorLink")}
+            "tileSize", "heightRange", "layers", "layerLabel", "labels", "author", "authorLink", "sketch")}
         m = by_name.get("ground-zero-21" if name == "ground-zero" else name) or by_name.get(name)
         if not m:
             continue
@@ -209,7 +237,7 @@ def _build_maps(src: dict) -> list[dict]:
         out.append({
             "id": name, "name": title, "wiki": wiki.page_url(title),
             "description": t(f"{m['id']} Description", " "), "duration": m.get("raidDuration"),
-            "players": m.get("players") or "", "maxZoom": src["cfg"][name].get("maxZoom") or 0, "cfg": cfg, "extracts": extracts, "transits": transits,
+            "players": m.get("players") or "", "maxZoom": configs[name].get("maxZoom") or 0, "cfg": cfg, "extracts": extracts, "transits": transits,
             "spawns": spawns, "bosses": list(bosses.values()), "locks": locks,
             "loot": {k: v for k, v in loot.items() if len(v) <= MAX_ITEM_SPOTS},
             "access": [items(f"{k} Name") for k in m.get("accessKeys") or [] if f"{k} Name" in src["items_en"]],
@@ -221,8 +249,29 @@ def _build_maps(src: dict) -> list[dict]:
                          if _norm(n) not in known and not n.lower().startswith("transit")] if not extracts else [],
         })
     order = ["ground-zero", "factory", "customs", "woods", "interchange", "shoreline", "reserve", "lighthouse",
-             "streets-of-tarkov", "the-lab", "the-labyrinth", "icebreaker", "terminal"]
+             "streets-of-tarkov", "the-lab", "the-labyrinth", "icebreaker", "end-of-the-line", "terminal"]
     out.sort(key=lambda x: order.index(x["id"]) if x["id"] in order else 99)
+    return out
+
+
+def _all_tasks(src: dict, maps: list[dict]) -> list[dict]:
+    """Quests aller Spielmodi. "modes" sagt, wo ein Eintrag gilt; weicht eine Quest je Modus ab, gibt es sie mehrfach."""
+    out: list[dict] = []
+    known: dict[str, list[dict]] = {}
+    for mode, part in MARKETS.items():
+        pre = "" if mode == "pvp" else f"{part}/"
+        if pre + "tasks" not in src:
+            continue
+        sub = src | {n: src.get(pre + n) or src[n] for n in ("tasks", "tasks_en", "tasks_de")}
+        for q in _build_tasks(sub):
+            twin = next((o for o in known.get(q["id"], []) if {k: v for k, v in o.items() if k != "modes"} == q), None)
+            if twin:
+                twin["modes"].append(mode)
+            else:
+                known.setdefault(q["id"], []).append(q | {"modes": [mode]})
+                out.append(known[q["id"]][-1])
+    out += newquests.build(src["wiki"].get("new") or {}, src["wiki"].get("season") or {}, out, maps, src["items_en"], src["items_de"])
+    out.sort(key=lambda q: q["name"]["en"])
     return out
 
 
@@ -308,19 +357,20 @@ def _build_items(src: dict, tasks: list[dict], hideout: list[dict]) -> dict:
     """Namen, Größe und Flohmarktpreise (PvP/PvE) nur für Items, die irgendwo gebraucht werden."""
     names = _Lang(src["items_en"], src["items_de"])
     used = {i["id"] for q in tasks for i in q["items"] if i["id"]} | {r["id"] for s in hideout for lv in s["levels"] for r in lv}
-    pvp, pve = src["regular/items"]["items"], src["pve/items"]["items"]
+    pvp, pve, season = (src.get(f"{m}/items", {}).get("items", {}) for m in MARKETS.values())
 
     def price(d):
         return (d.get("avg24hPrice") or d.get("lastLowPrice") or 0) if d else 0
-    return {i: {"name": names(f"{i} Name"), "pvp": price(pvp.get(i)), "pve": price(pve.get(i)),
+    return {i: {"name": names(f"{i} Name"), "pvp": price(pvp.get(i)), "pve": price(pve.get(i)), "season": price(season.get(i)),
                 "slots": pvp[i].get("width", 1) * pvp[i].get("height", 1) if i in pvp else 1}
             for i in used - MONEY if f"{i} Name" in src["items_en"]}
 
 
 def _build_check(src: dict) -> dict:
-    """Alle handelbaren Items für den Item-Prüfer: Name, Felder, Flohmarkt (PvP/PvE), bester Händler."""
+    """Alle handelbaren Items für den Item-Prüfer: Name, Felder, Flohmarkt je Spielmodus, bester Händler."""
     names, traders = _Lang(src["items_en"], src["items_de"]), _Lang(src["traders_en"])
-    pvp, pve, out = src["regular/items"]["items"], src["pve/items"]["items"], {}
+    pvp, pve, season = (src.get(f"{m}/items", {}).get("items", {}) for m in MARKETS.values())
+    out = {}
 
     def flea(d):
         return 0 if not d or "noFlea" in d.get("types", []) else d.get("avg24hPrice") or d.get("lastLowPrice") or 0
@@ -330,7 +380,7 @@ def _build_check(src: dict) -> dict:
         best = max(d.get("sellToTrader") or [], key=lambda s: s.get("priceRUB") or 0, default=None)
         n = names(f"{i} Name")
         out[i] = {"name": n if n["de"] != n["en"] else {"en": n["en"]}, "short": src["items_en"].get(f"{i} ShortName", ""),
-                  "slots": d.get("width", 1) * d.get("height", 1), "pvp": flea(d), "pve": flea(pve.get(i)),
+                  "slots": d.get("width", 1) * d.get("height", 1), "pvp": flea(d), "pve": flea(pve.get(i)), "season": flea(season.get(i)),
                   "trader": traders(f"{best['trader']} Nickname", "?")["en"] if best else "", "tp": (best.get("priceRUB") or 0) if best else 0}
         buy = min((b for b in d.get("buyFromTrader") or [] if b.get("priceRUB") and not b.get("taskUnlock")), key=lambda b: b["priceRUB"], default=None)
         if buy:
@@ -390,7 +440,7 @@ def build(src: dict) -> dict:
     for m in maps:
         m.pop("loot")
         m["cfg"].pop("labels", None)
-    tasks, hideout = _build_tasks(src), _build_hideout(src)
+    tasks, hideout = _all_tasks(src, maps), _build_hideout(src)
     presets = {}  # Kartendatei aus dem Spiel-Log -> Karte
     for m in src["maps"]["maps"].values():
         if m.get("scenePath"):
@@ -405,7 +455,7 @@ def build(src: dict) -> dict:
                 o[k] = {"en": o[k], "de": german.get(o[k], o[k])}
     return {"schema": SCHEMA, "time": time.time(), "maps": maps, "tasks": tasks, "story": chapters,
             "hideout": hideout, "items": _build_items(src, tasks, hideout), "check": _build_check(src), "trades": _build_trades(src), "presets": presets,
-            "intel": intel.build(src, _Lang, MERGE), "wikiError": src["wiki"]["error"]}
+            "intel": intel.build(src, _Lang, MERGE), "season": src["wiki"].get("season") or {}, "wikiError": src["wiki"]["error"]}
 
 
 def load_cached() -> dict | None:
@@ -421,8 +471,13 @@ def refresh(progress=lambda f: None) -> dict:
     data, guns = build(src), weapons.build_data(src)
     if len(data["maps"]) < 5 or len(data["tasks"]) < 50:
         raise wiki.FetchError("tarkov.dev hat unvollständige Daten geliefert")
-    if not data["story"] and (old := load_cached()):
+    old = load_cached() if data["wikiError"] or not data["story"] else None
+    if old and not data["story"]:
         data["story"] = old["story"]
+    if old and not data["season"]:   # Wiki war nicht erreichbar: Season und Wiki-Quests vom letzten Stand behalten
+        have = {newquests.key(t["name"]["en"]) for t in data["tasks"]}
+        data["season"] = old.get("season") or {}
+        data["tasks"] += [t for t in old["tasks"] if t.get("fromWiki") and newquests.key(t["name"]["en"]) not in have]
     _note_changes(data)
     write_atomic(cache_dir() / "weapons.json", json.dumps(guns, ensure_ascii=False).encode("utf-8"))
     write_atomic(cache_dir() / "data.json", json.dumps(data, ensure_ascii=False).encode("utf-8"))
@@ -456,6 +511,11 @@ def map_image(m: dict, layer: int, theme: str, wanted=lambda: True) -> Path:
         return _satellite(m, layer, wanted)
     base = cache_dir() / "maps"
     base.mkdir(exist_ok=True)
+    if cfg.get("sketch"):
+        out = base / f"{m['id']}-skizze-{theme}-{hashlib.sha1(json.dumps(cfg, sort_keys=True).encode()).hexdigest()[:8]}.jpg"
+        if not out.exists():
+            mapimage.render_sketch(cfg, theme, out)
+        return out
     vector = bool(cfg.get("svgPath"))
     if vector and layer and not cfg["layers"][layer - 1].get("svgLayer"):
         layer = 0

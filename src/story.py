@@ -16,11 +16,11 @@ MAIN_CHAPTERS = {"Tour", "Falling Skies", "The Ticket"}
 ENDINGS = ("Savior", "Debtor", "Survivor", "Fallen")
 
 # Abgeschlossene Karten: dort beziehen sich Folgeziele ohne eigene Kartenangabe weiter auf sie.
-_STICKY_MAPS = {"icebreaker", "terminal", "the-labyrinth"}
+_STICKY_MAPS = {"icebreaker", "terminal", "the-labyrinth", "end-of-the-line"}
 _MAP_LINKS = {"customs": "customs", "factory": "factory", "ground zero": "ground-zero",
               "icebreaker": "icebreaker", "interchange": "interchange", "lighthouse": "lighthouse",
               "reserve": "reserve", "shoreline": "shoreline", "streets of tarkov": "streets-of-tarkov",
-              "terminal": "terminal", "the lab": "the-lab", "the labyrinth": "the-labyrinth", "woods": "woods"}
+              "terminal": "terminal", "the lab": "the-lab", "the labyrinth": "the-labyrinth", "woods": "woods", "end of the line": "end-of-the-line"}
 _PEOPLE = {"mechanic", "prapor", "therapist", "skier", "ragman", "jaeger", "fence", "peacekeeper", "ref",
            "btr driver", "hideout", "lightkeeper"}
 _PEOPLE_RE = re.compile(r"\b(mr\. kerman|mechanic|prapor|therapist|skier|ragman|jaeger|fence|btr driver|the traders)\b(?!'s)", re.I)

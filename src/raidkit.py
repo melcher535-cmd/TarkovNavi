@@ -496,13 +496,14 @@ class RaidKit(Features):
 
     def _fetch_prices(self):
         self._price_at = time.time()
-        market = "pve" if self._market() == "pve" else "regular"
+        mode = self._market()
+        market = data_fetch.MARKETS[mode]
 
         def ok(src):
             for i, it in self.d.get("check", {}).items():
                 d = src.get(i)
                 if d and "noFlea" not in d.get("types", []):
-                    it["pve" if market == "pve" else "pvp"] = d.get("avg24hPrice") or d.get("lastLowPrice") or 0
+                    it[mode] = d.get("avg24hPrice") or d.get("lastLowPrice") or 0
             self._plan_dirty()
             self._tell_alerts()
         self._run(lambda: data_fetch._json(f"{market}/items")["items"], ok)
@@ -564,7 +565,7 @@ class RaidKit(Features):
     def recap(self):
         w = planner.week([r for r in self._diary if r["mode"] == self.s["mode"]])
         return {**w, "map": self._mapname(w["map"]) if w["map"] else "–", "from": time.strftime("%d.%m.", time.localtime(time.time() - 6 * 86400)), "to": time.strftime("%d.%m.%Y"),
-                "mode": {"pve": "PvE", "pvp": "PvP", "spt": "SPT"}[self.s["mode"]]}
+                "mode": self.modeName}
 
     def _pictures(self, kind, fallback) -> Path:
         p = QStandardPaths.writableLocation(kind)
@@ -658,7 +659,7 @@ class RaidKit(Features):
             self._discord_sync()
 
     def activity(self) -> dict:
-        mode = {"pve": "PvE", "pvp": "PvP", "spt": "SPT"}[self.s["mode"]]
+        mode = self.modeName
         if not self._map:
             return {"details": self._t("dcMenu"), "state": mode}
         if self._raid_index < 0 and not self._left():

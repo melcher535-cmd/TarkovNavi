@@ -22,7 +22,7 @@ APP_RE = re.compile(r"\|application\|(?:Session mode: (\w+)|scene preset path:ma
 STAMP_RE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3})")
 FOLDER_RE = re.compile(r"^log_[\d.]+_[\d-]+_(\d+)\.(\d+)")
 STATE = {"description": "started", "successMessageText": "done", "failMessageText": "failed"}
-MODES = {"pve": "pve", "regular": "pvp"}
+MODES = {"pve": "pve", "regular": "pvp", "pvpseason": "season"}
 
 
 def parse_shot(name: str) -> dict | None:
@@ -151,8 +151,19 @@ def quest_events(text: str):
         yield "quest", (m[1], STATE[m[2]])
 
 
-def history(dirs: list[Path], since=(1, 0)) -> dict[str, dict[str, str]]:
-    """Letzter bekannter Status je Quest und Spielmodus aus allen Logs ab Version `since` (Wipe mit 1.0)."""
+def mode_line(text: str) -> list[tuple[str, str]]:
+    """Zeitpunkte, zu denen der Spielmodus gewechselt hat."""
+    out = []
+    for line in text.splitlines():
+        if "Session mode" in line and (m := STAMP_RE.match(line)):
+            out += [(m[1], v) for k, v in app_events(line) if k == "mode"]
+    return out
+
+
+def history(dirs: list[Path], since=(1, 0), season_start: float = 0) -> dict[str, dict[str, str]]:
+    """Letzter bekannter Status je Quest und Spielmodus aus allen Logs ab Version `since` (Wipe mit 1.0).
+    Season-Quests zählen erst ab Beginn der laufenden Season."""
+    begin = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(season_start))
     events, kind = [], {d: is_spt(d) for d in dirs}
     for s in _sessions(dirs):
         v = FOLDER_RE.match(s.name)
@@ -173,9 +184,9 @@ def history(dirs: list[Path], since=(1, 0)) -> dict[str, dict[str, str]]:
         timeline.sort()
         for stamp, qid, state in found:
             mode = "spt" if kind[s.parent] else next((m for t, m in reversed(timeline) if t <= stamp), None)
-            if mode:
+            if mode and not (mode == "season" and stamp < begin):
                 events.append((stamp, mode, qid, state))
-    out: dict[str, dict[str, str]] = {"pve": {}, "pvp": {}, "spt": {}}
+    out: dict[str, dict[str, str]] = {"pve": {}, "pvp": {}, "season": {}, "spt": {}}
     for _, mode, qid, state in sorted(events, key=lambda e: e[0]):
         out[mode][qid] = state
     return out
@@ -188,10 +199,10 @@ def raids(dirs: list[Path], since=(1, 0)) -> list[dict]:
         v = FOLDER_RE.match(s.name)
         if (int(v[1]), int(v[2])) < since and not spt[s.parent]:
             continue
-        for f in s.iterdir():
+        mode = preset = begin = None
+        for f in sorted(s.iterdir()):   # eine lange Sitzung verteilt sich auf mehrere Dateien
             if not _is_app(f.name):
                 continue
-            mode = preset = begin = None
             for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
                 m = STAMP_RE.match(line)
                 if not m:
@@ -221,6 +232,7 @@ class LogTail:
         self.dirs, self.fresh = dirs, fresh_hours * 3600
         self.session: Path | None = None
         self.offsets: dict[Path, int] = {}
+        self.modes: list[tuple[str, str]] = []   # Moduswechsel der Sitzung
         self.spt = {d: is_spt(d) for d in dirs}
 
     def poll(self) -> list[tuple]:
@@ -231,7 +243,7 @@ class LogTail:
         first = newest != self.session
         if first:
             quiet = self.session is None and self.known in ("", newest.name)
-            self.session, self.offsets = newest, {}
+            self.session, self.offsets, self.modes = newest, {}, []
         files = [f for f in newest.iterdir() if _is_app(f.name) or _is_push(f.name)]
         spt = self.spt[newest.parent]
         out: list[tuple] = [("session", newest.name), ("source", str(newest.parent))] + ([("mode", "spt")] if spt else []) if first else []
@@ -240,7 +252,8 @@ class LogTail:
             if first and time.time() - st.st_mtime > self.fresh:
                 self.offsets[f] = st.st_size  # alte Sitzung: nur Neues zählt
                 if _is_app(f.name):
-                    out += [e for e in app_events(f.read_text(encoding="utf-8", errors="replace")) if e[0] == "mode"][-1:]
+                    self.modes += mode_line(f.read_text(encoding="utf-8", errors="replace"))
+                    out += [("mode", m) for _, m in self.modes[-1:]]
                 continue
             pos = self.offsets.get(f, 0)
             if st.st_size < pos:
@@ -253,7 +266,9 @@ class LogTail:
             cut = raw.rfind(b"\n") + 1  # angefangene Zeile beim nächsten Mal lesen
             self.offsets[f] = pos + cut
             text = raw[:cut].decode("utf-8", errors="replace")
-            ev = list(app_events(text) if _is_app(f.name) else quest_events(text))
+            if _is_app(f.name):
+                self.modes += mode_line(text)
+            ev = list(app_events(text)) if _is_app(f.name) else self._quests(text)
             if first and _is_app(f.name):  # beim Einstieg zählt nur der aktuelle Zustand
                 last = {k: v for k, v in ev}
                 ev = [("mode", last["mode"])] if "mode" in last else []
@@ -261,8 +276,24 @@ class LogTail:
                     ev.append(("map", last["map"]))
             out += ev
         if spt:
-            out = [e for e in out if e[0] != "mode" or e[1] == "spt"]
+            out = [e for e in out if e[0] not in ("mode", "logmode") or e[1] == "spt"]
         return [("logmode", e[1]) if e[0] == "mode" else e for e in out] if first and quiet else out
+
+
+    def _quests(self, text: str) -> list[tuple]:
+        """Quest-Meldungen dem Modus zuordnen, der zu ihrer Zeit lief (nicht dem, der jetzt läuft)."""
+        out, stamp, now = [], "", self.modes[-1][1] if self.modes else ""
+        last = now
+        for line in text.splitlines():
+            if m := STAMP_RE.match(line):
+                stamp = m[1]
+            for e in quest_events(line):
+                mode = next((m for t, m in reversed(self.modes) if t <= stamp), now)
+                if mode != last:
+                    out.append(("logmode", mode))
+                    last = mode
+                out.append(e)
+        return out + ([("logmode", now)] if last != now else [])
 
 
 class ShotWatcher:

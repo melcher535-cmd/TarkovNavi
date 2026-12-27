@@ -154,6 +154,33 @@ def render_svg(svg: str, cfg: dict, layer: int, theme: str, out_path: str) -> No
         raise OSError(f"Kartenbild konnte nicht gespeichert werden: {out_path}")
 
 
+def render_sketch(cfg: dict, theme: str, out_path) -> None:
+    """Schematischer Grundriss: wo es bekannte Punkte gibt, ist begehbarer Raum. Mit Raster zur Orientierung."""
+    from PIL import Image, ImageDraw, ImageFilter
+    p, geo = PALETTES.get(theme, PALETTES["dark"]), geometry(cfg)
+    pts = [to_px(cfg, geo, x, z) for x, z in cfg["sketch"]]
+    r = 9 * geo["ppm"]
+    mask = Image.new("L", (geo["w"], geo["h"]))
+    d = ImageDraw.Draw(mask)
+    for i, a in enumerate(pts):
+        d.ellipse((a[0] - r, a[1] - r, a[0] + r, a[1] + r), fill=255)
+        for b in pts[i + 1:]:
+            if math.dist(a, b) < 3.2 * r:
+                d.line((*a, *b), fill=255, width=round(r * 1.1))
+    mask = mask.filter(ImageFilter.GaussianBlur(r / 4)).point(lambda v: 255 if v > 120 else 0).filter(ImageFilter.GaussianBlur(1.5))
+    edge = mask.filter(ImageFilter.MaxFilter(9))
+    im = Image.new("RGB", mask.size, p["bg"])
+    g = ImageDraw.Draw(im)
+    step = 25 * geo["ppm"]
+    for k in range(int(geo["w"] / step) + 1):
+        g.line((k * step, 0, k * step, geo["h"]), fill=p["land"], width=2)
+    for k in range(int(geo["h"] / step) + 1):
+        g.line((0, k * step, geo["w"], k * step), fill=p["land"], width=2)
+    im.paste(p["border"], mask=edge)
+    im.paste(p["cement"], mask=mask)
+    im.save(out_path, "JPEG", quality=90)
+
+
 def tile_list(cfg: dict, layer: int) -> list[tuple[str, int, int]]:
     """(URL, Zielposition x, y) aller Kacheln, die den Kartenausschnitt abdecken."""
     path = (cfg["layers"][layer - 1] if layer else cfg)["tilePath"]

@@ -87,7 +87,7 @@ class Arsenal(QObject):
 
     def market(self) -> weapons.Market:
         o = self.opt()
-        return weapons.Market(self.app._market() == "pve", o["trader"], o["flea"], self.app.s["level"] if self.app.s["level"] > 1 else 79, self.app._done if self.app._done else None)
+        return weapons.Market(self.app._market(), o["trader"], o["flea"], self.app.s["level"] if self.app.s["level"] > 1 else 79, self.app._done if self.app._done else None)
 
     # ---------- Waffenliste ----------
     gunModel = Property(QObject, lambda s: s._guns, constant=True)

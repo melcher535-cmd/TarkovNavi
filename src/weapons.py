@@ -23,7 +23,7 @@ EMPTY = {0: (0.0, ())}
 # ---------- Daten ----------
 def build_data(src: dict) -> dict:
     """Kompakter Auszug aller Waffen, Teile, Munition und Gunsmith-Aufgaben."""
-    pvp, pve = src["regular/items"]["items"], src["pve/items"]["items"]
+    pvp, pve, season = (src.get(f"{m}/items", {}).get("items", {}) for m in ("regular", "pve", "pvp-season"))
     en, de = src["items_en"], src["items_de"]
     traders = {i: src["traders_en"].get(f"{i} Nickname", "?") for i in src["traders"]["traders"]} if "traders" in src["traders"] \
         else {i: src["traders_en"].get(f"{i} Nickname", "?") for i in src["traders"]}
@@ -40,7 +40,7 @@ def build_data(src: dict) -> dict:
         if not kind or (kind != "preset" and f"{i} Name" not in en):
             continue
         r = {"k": kind, "n": [en.get(f"{i} Name", ""), de.get(f"{i} Name") or en.get(f"{i} Name", "")], "s": en.get(f"{i} ShortName", ""),
-             "w": d.get("weight") or 0, "f": [flea(d), flea(pve.get(i))], "fl": d.get("minLevelForFlea") or 0,
+             "w": d.get("weight") or 0, "f": [flea(d), flea(pve.get(i)), flea(season.get(i))], "fl": d.get("minLevelForFlea") or 0,
              "b": [[traders.get(b["trader"], "?"), b.get("minTraderLevel") or 1, b.get("priceRUB") or 0, b.get("taskUnlock") or ""] for b in d.get("buyFromTrader") or []]}
         if kind == "ammo":
             r.update({k: p.get(v) or 0 for k, v in {"dmg": "damage", "pen": "penetrationPower", "ad": "armorDamage", "frag": "fragmentationChance",
@@ -132,8 +132,8 @@ class Armory:
         """Günstigster Preis und Quelle; (0, "") wenn unter diesen Bedingungen nicht zu kaufen."""
         d = self.items[i]
         offers = [(rub, f"{t} {lv}") for t, lv, rub, quest in d["b"] if lv <= m.trader and (not quest or m.quests is None or quest in m.quests) and rub]
-        if m.flea and d["f"][m.pve] and d["fl"] <= m.level:
-            offers.append((d["f"][m.pve], ""))
+        if m.flea and d["f"][m.mode] and d["fl"] <= m.level:
+            offers.append((d["f"][m.mode], ""))
         return min(offers, default=(0, "-"))
 
     def slots(self, gun: str, build: dict[str, str]):
@@ -439,8 +439,8 @@ class Armory:
 class Market:
     """Einkaufsbedingungen: Spielmodus, Händlerlevel, Flohmarkt, erledigte Quests (None = egal)."""
 
-    def __init__(self, pve=False, trader=4, flea=True, level=79, quests=None):
-        self.pve, self.trader, self.flea, self.level, self.quests = int(pve), trader, flea and level >= 15, level, quests
+    def __init__(self, mode="pvp", trader=4, flea=True, level=79, quests=None):
+        self.mode, self.trader, self.flea, self.level, self.quests = {"pve": 1, "season": 2}.get(mode, 0), trader, flea and level >= 15, level, quests
 
 
 # ---------- Munition ----------

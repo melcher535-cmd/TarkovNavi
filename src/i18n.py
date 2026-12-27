@@ -207,6 +207,18 @@ _S = {
     "ach_gunsmith": ("Büchsenmacher", "Gunsmith"), "achs_gunsmith": ("5 Waffen-Setups gespeichert", "Saved 5 weapon builds"),
     "ach_squad": ("Nie allein", "Never alone"), "achs_squad": ("In einem Squad", "Joined a squad"),
     "ach_night": ("Nachteule", "Night owl"), "achs_night": ("5 Raids zwischen 0 und 5 Uhr", "5 raids between midnight and 5"),
+    # Version 4.1
+    "modeSeason": ("Season", "Season"), "clockSet": ("Tarkov-Uhr nachstellen", "Adjust Tarkov clock"), "clockSub": ("Live und SPT rechnen verschieden, das macht die App selbst. Nur ändern, wenn die Uhr im Spiel abweicht.", "Live and SPT differ, the app handles that. Only change this if the game shows another time."),
+    "sketchHint": ("Grundriss geschätzt, ein Kartenbild gibt es noch nicht", "Estimated layout, no map image available yet"),
+    "statBtn": ("Mit dem Spiel abgleichen", "Match with the game"), "statTitle": ("Statistik aus dem Spiel", "Statistics from the game"),
+    "statSub": ("Die Logs reichen nur so weit zurück, wie das Spiel sie aufhebt. Übernimm einmal die Zahlen aus dem Spiel, neue Raids zählt die App dann dazu.", "Logs only go back as far as the game keeps them. Copy the numbers from the game once and the app adds new raids."),
+    "statHow": ("Öffne im Spiel „Overall“, drück Win+Umschalt+S, markiere die ganze Statistik und klick hier. Geht mit englischer Spielsprache.", "Open “Overall” in the game, press Win+Shift+S, select the whole statistics panel and click here. Needs English game language."),
+    "statRead": ("Aus Zwischenablage lesen", "Read from clipboard"), "statSave": ("Übernehmen", "Apply"), "statClear": ("Abgleich löschen", "Remove"),
+    "st_raids": ("Raids", "Raids"), "st_ok": ("Survived", "Survived"), "st_dead": ("KIA", "KIA"), "st_mia": ("MIA", "MIA"), "st_left": ("AWOL", "AWOL"), "st_run": ("Run-throughs", "Run-throughs"),
+    "statSum": ("Die Ausgänge müssen zusammen die Zahl der Raids ergeben", "The outcomes must add up to the number of raids"), "statNoPic": ("In der Zwischenablage ist kein Bild", "There is no picture in the clipboard"),
+    "statUnread": ("Statistik nicht erkannt, trag die Zahlen bitte ein", "Statistics not recognised, please type the numbers"), "statCheck": ("Bitte prüfen, die Summe geht nicht auf", "Please check, the sum does not add up"), "statDone": ("Statistik übernommen", "Statistics applied"),
+    "statLogged": ("davon {} im Tagebuch", "{} of them in the diary"), "statFrom": ("laut Spiel, Stand {}", "from the game, as of {}"), "diaryLogged": ("aus den Logs", "from the logs"),
+    "drop": ("Eintrag entfernen", "Remove entry"), "undrop": ("Entfernten Eintrag zurückholen", "Bring back removed entry"),
     # Version 4
     "lootRun": ("Loot-Runde", "Loot run"), "lootRunSub": ("Lohnende Stopps in der Zeit, dazu Spawn und Extract", "Best stops for the time, with spawn and extract"), "lootGo": ("Runde planen", "Plan run"), "lootEnd": ("Runde beenden", "End run"),
     "lootNone": ("Dafür ist auf dieser Karte kein Loot bekannt", "No loot known for this on this map"), "lootSpot": ("loser Loot", "loose loot"), "lootEst": ("geschätzt", "estimated"), "lootSpawn": ("Beispiel ab dem lohnendsten Spawn. Tippe auf deinen echten, dann rechnet sie neu.", "Example from the best spawn. Pick your real one and it recalculates."),

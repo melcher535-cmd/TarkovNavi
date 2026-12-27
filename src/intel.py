@@ -31,7 +31,7 @@ def _price(d) -> int:
 def build(src: dict, lang, merge: dict) -> dict:
     """lang(en, de) liefert eine Übersetzungsfunktion wie in data_fetch."""
     raw, items = src["maps"], src["regular/items"]["items"]
-    pve, t, names = src["pve/items"]["items"], lang(src["maps_en"], src["maps_de"]), lang(src["items_en"], src["items_de"])
+    pve, season, t, names = src["pve/items"]["items"], src.get("pvp-season/items", {}).get("items", {}), lang(src["maps_en"], src["maps_de"]), lang(src["items_en"], src["items_de"])
     traders = lang(src["traders_en"])
     kinds, index = [], {}
     for k in (raw.get("lootContainers") or {}).values():
@@ -53,7 +53,7 @@ def build(src: dict, lang, merge: dict) -> dict:
                 values = sorted((_price(items[i]) for i in ids), reverse=True)
                 spots.append((round(sum(values) / len(values)), max(ids, key=lambda i: _price(items[i])), len(ids), *(round(l["position"][a], 1) for a in "xyz")))
         loose[mid] = [[v, i, n, x, y, z] for v, i, n, x, y, z in sorted(spots, reverse=True)[:MAX_LOOSE] if v >= 15000]
-    return {"kinds": kinds, "boxes": boxes, "loose": loose, "mobs": _mobs(raw, items, t), "gear": _gear(items, pve, names, src["items_en"], traders),
+    return {"kinds": kinds, "boxes": boxes, "loose": loose, "mobs": _mobs(raw, items, t), "gear": _gear(items, (pve, season), names, src["items_en"], traders),
             "levels": [r["exp"] for r in src["regular/items"].get("playerLevels") or []]}
 
 
@@ -78,7 +78,7 @@ def _mobs(raw, items, t) -> dict:
     return out
 
 
-def _gear(items, pve, names, en, traders) -> list[dict]:
+def _gear(items, others, names, en, traders) -> list[dict]:
     sets = {}
     for d in items.values():   # Rüstungen verkaufen die Händler als fertiges Set mit Platten
         p = d.get("properties") or {}
@@ -92,7 +92,7 @@ def _gear(items, pve, names, en, traders) -> list[dict]:
         if not kind or not p.get("class") or f"{i} Name" not in en:
             continue
         offers = [[traders(f"{b['trader']} Nickname", "?")["en"], b.get("minTraderLevel") or 1, b["priceRUB"]] for q in (d, sets.get(i) or {}) for b in q.get("buyFromTrader") or [] if b.get("priceRUB") and not b.get("taskUnlock")]
-        flea = [0 if "noFlea" in x.get("types", []) else x.get("avg24hPrice") or 0 for x in (d, pve.get(i) or {})]
+        flea = [0 if "noFlea" in x.get("types", []) else x.get("avg24hPrice") or 0 for x in (d, *(o.get(i) or {} for o in others))]
         if offers or any(flea):
             out.append({"id": i, "n": names(f"{i} Name"), "s": en.get(f"{i} ShortName", ""), "kind": kind, "cls": p["class"], "dur": p.get("durability") or 0, "w": d.get("weight") or 0,
                         "speed": round((p.get("speedPenalty") or 0) * 100), "ergo": round((p.get("ergoPenalty") or 0) * 100), "rig": p["propertiesType"] == "ItemPropertiesChestRig", "b": offers, "f": flea})
@@ -116,7 +116,7 @@ def changes(old: dict | None, new: dict) -> dict:
     rows = []
     for i, it in new.get("check", {}).items():
         was = old.get("check", {}).get(i)
-        for m in ("pvp", "pve"):
+        for m in ("pvp", "pve", "season"):
             if was and was.get(m) and it.get(m) and abs(it[m] - was[m]) > max(15000, was[m] * 0.25):
                 rows.append([i, m, was[m], it[m]])
     out["prices"] = sorted(rows, key=lambda r: -abs(r[3] - r[2]))[:40]
