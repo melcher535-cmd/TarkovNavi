@@ -175,7 +175,7 @@ def test_raid_end_old_and_new_game_versions():
 def test_history_respects_wipe_and_mode(tmp_path):
     _session(tmp_path, "log_2025.07.10_10-00-00_0.16.8.0.37972", APP, NOTE % f"{Q2} successMessageText")
     _session(tmp_path, "log_2025.11.15_15-45-23_1.0.0.0.41760", APP, NOTE % f"{Q1} description" + NOTE % f"{Q1} successMessageText")
-    assert gw.history([tmp_path / "Logs"]) == {"pve": {Q1: "done"}, "pvp": {}, "spt": {}}
+    assert gw.history([tmp_path / "Logs"]) == {"pve": {Q1: "done"}, "pvp": {}, "season": {}, "spt": {}}
 
 
 def test_find_dirs(tmp_path, monkeypatch):
