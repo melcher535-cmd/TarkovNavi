@@ -23,10 +23,11 @@ Get the exe and the SPT plugin from [Releases](https://github.com/melcher535-cmd
 ## Features
 
 - **Route planning** for quests and story objectives with spawn, extract, raid timer and voice announcements
+- **PvP, PvE, PvP Season and SPT** with separate quests, progress and in-game clock
 - **Maps** of all locations in several styles, sharp aerial view when zooming in
 - **Weapon builder**, ammo table, shot calculator, loadout planner by budget, boss profiles
 - **Planning:** roadmap to Kappa, level planner, hideout, keys, barters and crafts, trader timers
-- **Diary** with survival rate, ledger and death map
+- **Diary** with survival rate, game statistics, ledger and death map
 - **Squad:** share objectives, position and pings through your own small server
 - **Phone map**, Stream Deck plugin, mini window for a second screen
 - German and English, dark and light mode
@@ -59,7 +60,7 @@ It uses no Harmony patches and only runs in an SPT installation. Never use it wi
 |---|---|---|
 | Plugin | `127.0.0.1:47811` only | exchanges raid data with the app on the same PC |
 | App | `json.tarkov.dev`, `assets.tarkov.dev`, `maps.tarkov.dev`, `raw.githubusercontent.com` | quests, items, prices, maps |
-| App | `escapefromtarkov.fandom.com` | story chapters and notes |
+| App | `escapefromtarkov.fandom.com` | story chapters, notes and quests that tarkov.dev does not have yet |
 | App | `sp-mod.com` | mod updates, only in the SPT "Mods" tab. Sends IDs and versions of installed mods |
 | App | update address in `assets/endpoints.json` | new versions, can be switched off |
 | App | your own squad server | only if you enter one and join a squad. Sends name, quests, notes and, if enabled, position |
