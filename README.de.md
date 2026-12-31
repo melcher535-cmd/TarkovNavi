@@ -72,7 +72,7 @@ Quest- und Story-Routenplaner für Escape from Tarkov im Stil von Apple Karten.
 | Was | Quelle |
 |---|---|
 | Quests (DE/EN), Koordinaten, Extracts, Spawns, Bosse, Schlüssel | `json.tarkov.dev` |
-| Kartenbilder, Stockwerke | tarkov.dev; SVG-Karten von Shebuka, **CC BY-NC-SA 4.0**, eingefärbt |
+| Kartenbilder, Stockwerke | tarkov.dev; SVG-Karten von Shebuka, **CC BY-NC-SA 4.0**, eingefärbt; End of the Line als geschätzter Grundriss |
 | Story-Kapitel, Zugangshinweise, Bilder | Escape from Tarkov Wiki über `api.php` (CC BY-SA) |
 
 Neue Quests nach einem Spiel-Update brauchen keine neue App-Version: Die Daten werden automatisch
