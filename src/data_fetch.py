@@ -27,7 +27,7 @@ import wiki
 
 JSON_API = "https://json.tarkov.dev"
 MAPS_CFG_URL = "https://raw.githubusercontent.com/the-hideout/tarkov-dev/main/src/data/maps.json"
-SCHEMA = 9
+SCHEMA = 10
 MARKETS = {"pvp": "regular", "pve": "pve", "season": "pvp-season"}   # Spielmodus -> Bereich bei tarkov.dev
 MAX_ITEM_SPOTS = 8  # mehr Fundorte sind kein sinnvolles Routenziel
 
@@ -165,6 +165,11 @@ def _sketch_cfg(m: dict) -> dict:
             "bounds": [[max(p["x"] for p in pts), min(p["z"] for p in pts)], [min(p["x"] for p in pts), max(p["z"] for p in pts)]]}
 
 
+# Zusätzliche Kartenbilder für Karten, die tarkov.dev (noch) ohne Bild liefert: normalizedName -> Einstellungen.
+# Ohne Eintrag zeigt die App den geschätzten Grundriss.
+EXTRA_MAPS: dict[str, dict] = {}
+
+
 def _build_maps(src: dict) -> list[dict]:
     t, items = _Lang(src["maps_en"], src["maps_de"]), _Lang(src["items_en"], src["items_de"])
     raw = src["maps"]["maps"]
@@ -174,7 +179,7 @@ def _build_maps(src: dict) -> list[dict]:
     configs = dict(src["cfg"])
     for m in raw.values():
         if m["normalizedName"] not in configs and m["normalizedName"] not in MERGE and (sketch := _sketch_cfg(m)):
-            configs[m["normalizedName"]] = sketch
+            configs[m["normalizedName"]] = {**sketch, **EXTRA_MAPS.get(m["normalizedName"], {})}
     for name, cfg in configs.items():
         cfg = {k: v for k, v in cfg.items() if k in (
             "transform", "coordinateRotation", "bounds", "svgBounds", "svgPath", "svgLayer", "tilePath",
@@ -507,10 +512,16 @@ def load_changes() -> list[dict]:
 def map_image(m: dict, layer: int, theme: str, wanted=lambda: True) -> Path:
     """Fertiges Kartenbild für Stockwerk und Farbschema, bei Bedarf erzeugt."""
     cfg = m["cfg"]
-    if theme == "satellite":
+    if theme == "satellite" and not cfg.get("sketch"):
         return _satellite(m, layer, wanted)
     base = cache_dir() / "maps"
     base.mkdir(exist_ok=True)
+    if cfg.get("sketch") and cfg.get("tilePath"):
+        try:
+            return _tiled(m, {k: v for k, v in cfg.items() if k != "sketch"}, layer, wanted)
+        except wiki.FetchError:   # Kartenserver nicht erreichbar: lieber der geschätzte Grundriss als gar nichts
+            if not wanted():
+                raise
     if cfg.get("sketch"):
         out = base / f"{m['id']}-skizze-{theme}-{hashlib.sha1(json.dumps(cfg, sort_keys=True).encode()).hexdigest()[:8]}.jpg"
         if not out.exists():
@@ -532,6 +543,16 @@ def map_image(m: dict, layer: int, theme: str, wanted=lambda: True) -> Path:
     else:
         _compose_tiles(cfg, layer, tmp, wanted)
     os.replace(tmp, out)
+    return out
+
+
+def _tiled(m: dict, cfg: dict, layer: int, wanted) -> Path:
+    tag = hashlib.sha1(json.dumps([cfg, mapimage.TILE_ZOOM], sort_keys=True).encode()).hexdigest()[:8]
+    out = cache_dir() / "maps" / f"{m['id']}-{layer}-tiles-{tag}.png"
+    if not out.exists():
+        tmp = out.with_suffix(".tmp.png")
+        _compose_tiles(cfg, layer, tmp, wanted)
+        os.replace(tmp, out)
     return out
 
 
@@ -597,7 +618,7 @@ def _compose_tiles(cfg: dict, layer: int, out: Path, wanted) -> None:
         for (url, x, y), data in pool.map(load, tiles):
             if data:
                 tile = Image.open(io.BytesIO(data)).convert("RGBA")
-                if tile.width != ts:
+                if tile.width == tile.height != ts:   # angeschnittene Randkacheln behalten ihre Größe
                     tile = tile.resize((ts, ts), Image.Resampling.LANCZOS)
                 img.paste(tile, (x, y), tile)
                 ok += 1

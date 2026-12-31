@@ -92,7 +92,7 @@ _S = {
     "yourLevel": ("Dein Level", "Your level"), "progress": ("Fortschritt", "Progress"),
     "raidPlan": ("Dein Raid-Plan", "Your raid plan"), "raidPlanSub": ("In dieser Reihenfolge schaffst du am meisten pro Raid.", "This order gets the most done per raid."),
     "planFrom": ("aus deiner Auswahl", "from your selection"), "planActive": ("aus deinen aktiven Quests", "from your active quests"),
-    "planOpen": ("aus allen machbaren Quests", "from all available quests"), "targets": ("Ziele", "objectives"),
+    "planOpen": ("aus allen machbaren Quests", "from all available quests"), "targets": ("Ziele", "objectives"), "target": ("Ziel", "objective"),
     "itemSearch": ("Item suchen", "Search items"), "itemsNow": ("Jetzt", "Now"), "itemsAll": ("Alle", "All"), "firOnly": ("Im Raid gefunden", "Found in raid"),
     "worth": ("fehlen noch, Flohmarktwert", "still missing, flea value"), "perSlot": ("pro Feld", "per slot"),
     "noItems": ("Nichts mehr offen", "Nothing left"), "noItemsSub": ("Für diese Auswahl hast du alles.", "You have everything for this selection."),
@@ -209,7 +209,7 @@ _S = {
     "ach_night": ("Nachteule", "Night owl"), "achs_night": ("5 Raids zwischen 0 und 5 Uhr", "5 raids between midnight and 5"),
     # Version 4.1
     "modeSeason": ("Season", "Season"), "clockSet": ("Tarkov-Uhr nachstellen", "Adjust Tarkov clock"), "clockSub": ("Live und SPT rechnen verschieden, das macht die App selbst. Nur ändern, wenn die Uhr im Spiel abweicht.", "Live and SPT differ, the app handles that. Only change this if the game shows another time."),
-    "sketchHint": ("Grundriss geschätzt, ein Kartenbild gibt es noch nicht", "Estimated layout, no map image available yet"),
+    "sketchHint": ("Grundriss geschätzt, ein genaues Kartenbild folgt", "Estimated layout, a detailed map will follow"), "mapBy": ("Karte:", "Map:"),
     "statBtn": ("Mit dem Spiel abgleichen", "Match with the game"), "statTitle": ("Statistik aus dem Spiel", "Statistics from the game"),
     "statSub": ("Die Logs reichen nur so weit zurück, wie das Spiel sie aufhebt. Übernimm einmal die Zahlen aus dem Spiel, neue Raids zählt die App dann dazu.", "Logs only go back as far as the game keeps them. Copy the numbers from the game once and the app adds new raids."),
     "statHow": ("Öffne im Spiel „Overall“, drück Win+Umschalt+S, markiere die ganze Statistik und klick hier. Geht mit englischer Spielsprache.", "Open “Overall” in the game, press Win+Shift+S, select the whole statistics panel and click here. Needs English game language."),
@@ -260,7 +260,7 @@ _S = {
     "modManual": ("Muss im Browser geladen werden, Seite ist offen", "Must be downloaded in the browser, page opened"), "modDownload": ("Download fehlgeschlagen", "Download failed"), "modInsecure": ("Unsichere Adresse abgelehnt", "Insecure address rejected"), "modOffline": ("sp-mod.com nicht erreichbar", "sp-mod.com unreachable"),
     "modApi": ("sp-mod.com antwortet anders als erwartet", "Unexpected answer from sp-mod.com"), "modBusy": ("Zu viele Anfragen, ich warte kurz", "Too many requests, waiting a moment"), "modVersion": ("sp-mod.com kennt deine SPT-Version nicht", "sp-mod.com does not know your SPT version"),
 }
-_FLOORS = {"2nd Floor": "1. Stock", "3rd Floor": "2. Stock", "4th Floor": "3. Stock", "5th Floor": "4. Stock",
+_FLOORS = {"Catwalks": "Laufstege", "Living quarters": "Wohnbereich", "Lower ramps": "Untere Rampen", "Medical": "Medizin", "Upper ramps": "Obere Rampen", "Upper floor": "Oberste Ebene", "2nd Floor": "1. Stock", "3rd Floor": "2. Stock", "4th Floor": "3. Stock", "5th Floor": "4. Stock",
            "Underground": "Untergrund", "Tunnels": "Tunnel", "Garage": "Garage", "Bunkers": "Bunker",
            "Second Level": "Obergeschoss", "Technical": "Technikebene"}
 

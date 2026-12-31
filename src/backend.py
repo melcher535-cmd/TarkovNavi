@@ -39,7 +39,7 @@ DEFAULTS = {
 }
 # Je Spielmodus (PvP/PvE) getrennt geführter Fortschritt
 PER_MODE = ("quests", "done", "active", "storyDone", "storyRoute", "level", "have", "hideout", "exp", "levelGoal", "gameStats")
-SEASON_MAPS = {"end-of-the-line"}   # nur mit dem Season-Charakter zu betreten
+NOT_IN_SPT = {"end-of-the-line"}   # erst nach dem Spielstand von SPT dazugekommen
 MODE_NAMES = {"pvp": "PvP", "pve": "PvE", "season": "PvP Season", "spt": "SPT"}
 SQUAD_COLORS = ["#ff9f0a", "#64d2ff", "#ff375f", "#30d158"]
 TRADER_COLORS = {"Prapor": "#c0564b", "Therapist": "#3f9a86", "Fence": "#7d7f86", "Skier": "#4a7fc1",
@@ -279,7 +279,7 @@ class Backend(QObject):
         self.d["tasks"] = [t for t in self._all_tasks if want in t.get("modes", (want,)) and not (mode == "spt" and t.get("fromWiki"))]
         self._tasks = {t["id"]: t for t in self.d["tasks"]}
         self._sel &= set(self._tasks)
-        self._maps = {m["id"]: m for m in self.d["maps"] if mode == "season" or m["id"] not in SEASON_MAPS}
+        self._maps = {m["id"]: m for m in self.d["maps"] if mode != "spt" or m["id"] not in NOT_IN_SPT}
 
     def _adopt_ids(self):
         """tarkov.dev kennt eine Quest jetzt selbst: Fortschritt von der Wiki-Kennung auf die echte umschreiben."""
@@ -588,6 +588,7 @@ class Backend(QObject):
     ppm = Property(float, lambda s: s._geo.get("ppm", 1.0), notify=mapChanged)
     image = Property(str, lambda s: s._image, notify=imageChanged)
     imageState = Property(str, lambda s: s._image_state, notify=imageChanged)
+    sketch = Property(bool, lambda s: "-skizze-" in s._image, notify=imageChanged)   # nur geschätzter Grundriss zu sehen
     floor = Property(int, lambda s: s._floor, notify=imageChanged)
 
     @Property("QVariantList", notify=mapChanged)
@@ -663,7 +664,7 @@ class Backend(QObject):
         return {"duration": m["duration"] or 0, "players": m["players"], "description": self._n(m["description"]).strip(),
                 "access": [self._n(a) for a in m["access"]], "notes": m["notes"], "wiki": m["wiki"],
                 "bosses": [{"name": self._n(b["name"]), "chance": round(b["chance"] * 100)} for b in m["bosses"]],
-                "unplaced": m["unplaced"], "sketch": bool(m["cfg"].get("sketch"))}
+                "unplaced": m["unplaced"], "credit": (m["cfg"].get("author") or "") if m["cfg"].get("sketch") else ""}
 
     # ---------- Spawn und Extract ----------
     def _spawn_rows(self) -> list[dict]:

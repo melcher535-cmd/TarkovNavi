@@ -2,8 +2,8 @@
 
 Nach einem Spiel-Update dauert es, bis tarkov.dev neue Quests liefert. Bis dahin kommen Ziele, Karten,
 Vorgänger und Items aus den Wiki-Seiten. Sobald tarkov.dev eine Quest gleichen Namens hat, gewinnt diese;
-der Fortschritt zieht über `stand_in` mit um. Neue Inhalte gibt es zuerst nur für den Season-Charakter;
-in welchen Modi sie später gelten, sagt tarkov.dev.
+der Fortschritt zieht über `stand_in` mit um. Season-Quests gelten nur für den
+Season-Charakter, alle anderen neuen Quests in PvP, PvE und Season.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import story
 import wiki
 
 SINCE = "2026-12-25"          # Patch 1.4.0.0; ältere Wiki-Quests ohne Gegenstück sind Events oder abgeschafft
-LIVE = ["pvp", "pve", "season"]   # nach dem Ende ihrer Season
+LIVE = ["pvp", "pve", "season"]
 _SEASON_RE = re.compile(r"^Season (\d+): (.+)$")
 
 
@@ -64,10 +64,14 @@ def _part(text: str, name: str) -> str:
     return m[1] if m else ""
 
 
-def _modes(text: str, season: dict) -> list[str]:
-    """Neue Quests gelten für den Season-Charakter, die einer beendeten Season für alle."""
+def _modes(title: str, text: str, season: dict) -> list[str]:
+    """Quests der laufenden Season gelten nur für den Season-Charakter, alle anderen überall."""
     m = re.search(r"\[\[Season (\d+):", _part(text, "Requirements"))
-    return list(LIVE) if m and int(m[1]) < season.get("n", 0) else ["season"]
+    if m:
+        return list(LIVE) if int(m[1]) < season.get("n", 0) else ["season"]
+    own = {key(q) for q in season.get("quests", [])}
+    name = key(season.get("name", ""))
+    return ["season"] if key(title) in own or name and key(title).startswith(name) else list(LIVE)
 
 
 def _norm(s: str) -> str:
@@ -104,7 +108,7 @@ def build(pages: dict[str, str], season: dict, known: list[dict], maps: list[dic
     by_id = {m["id"]: m for m in maps}
     titles = {t.strip('" '): text for t, text in pages.items() if "{{Event content" not in text and "Infobox quest" in text}
     # tarkov.dev kennt eine Quest oft erst in einem Modus: für die übrigen bleibt so lange die Wiki-Fassung
-    open_ = {t: [m for m in _modes(x, season) if m not in covered.get(key(t), ())] for t, x in titles.items() if key(t)}
+    open_ = {t: [m for m in _modes(t, x, season) if m not in covered.get(key(t), ())] for t, x in titles.items() if key(t)}
     fresh = {t: titles[t] for t, modes in open_.items() if modes}
     ids = {key(t): stand_in(t) for t in fresh} | have
     out = []
