@@ -97,6 +97,13 @@ def test_wiki_quest():
     assert newquests.build({"Lay the Cable": CABLE}, SEASON, [{"id": "x", "name": {"en": "Lay the Cable"}, "modes": ["season"]}], MAPS, {}, {}) == []
 
 
+def test_only_season_quests_are_seasonal():
+    plain = CABLE.replace("* Must be playing in the [[Season 2: UNTAR Control|Seasonal mode]].", "")
+    names = ("The Guiding Hand - Trails", "Junction Station", "Peace Begins with Me", "UNTAR Control: In and Out")
+    rows = {q["name"]["en"]: q["modes"] for q in newquests.build({n: plain for n in names}, SEASON, [], MAPS, {}, {})}
+    assert rows == {names[0]: newquests.LIVE, names[1]: newquests.LIVE, names[2]: ["season"], names[3]: ["season"]}
+
+
 def test_landmark_is_not_the_map():
     text = CABLE.replace("* Stash any item at the UN Checkpoint extract on [[Customs]]", "* Stash any item near the truck at the [[Customs]] transit on [[Interchange]]\n* Extract from [[Interchange]] through the Exit to [[Customs]]\n* Find traces between [[Customs]] and [[Interchange]]")
     o = newquests.build({"Lay the Cable": text}, SEASON, [], MAPS, {}, {})[0]["objectives"]
@@ -168,7 +175,7 @@ def test_modes_quests_and_new_season(app_):
     assert not b._done and b.s["season"] == 3
 
 
-def test_season_map_only_in_season(app_):
+def test_new_map_everywhere_but_spt(app_):
     b, _ = app_
     m = {"name": "End of the Line", "id": "end-of-the-line", "players": "", "duration": 40}
     b._apply(data([]) | {"maps": [m, m | {"id": "customs", "name": "Customs"}]})
@@ -176,8 +183,8 @@ def test_season_map_only_in_season(app_):
     for mode in ("pvp", "pve", "spt", "season"):
         b.setGameMode(mode)
         seen[mode] = [x["id"] for x in b.mapList]
-    assert seen["season"] == ["end-of-the-line", "customs"] and seen["pvp"] == seen["pve"] == seen["spt"] == ["customs"]
-    b.setGameMode("pve")
+    assert seen["season"] == seen["pvp"] == seen["pve"] == ["end-of-the-line", "customs"] and seen["spt"] == ["customs"]
+    b.setGameMode("spt")
     assert b._mapname("end-of-the-line") == "End of the Line"
 
 
@@ -213,3 +220,16 @@ def test_stats_are_carried_on(app_):
     assert b.diary["count"] == 2 and not b.dropped
     b.setGameMode("season")
     assert not b.diary["stats"]
+
+
+def test_map_without_image_uses_sketch(tmp_path, monkeypatch):
+    """Eine Karte ohne Kartenbild bekommt den geschätzten Grundriss und braucht dafür kein Netz."""
+    import data_fetch
+    pts = [{"x": 0, "z": 0}, {"x": 100, "z": 0}, {"x": 100, "z": 60}, {"x": 0, "z": 60}, {"x": 50, "z": 30}]
+    monkeypatch.setattr(data_fetch, "_spot", lambda p: p)
+    monkeypatch.setattr(data_fetch, "cache_dir", lambda: tmp_path)
+    monkeypatch.setattr(data_fetch.wiki, "http_get", lambda *a, **k: pytest.fail("Netzzugriff"))
+    cfg = data_fetch._sketch_cfg({"spawns": [{"position": p} for p in pts * 3], "extracts": [], "transits": []})
+    assert cfg and not data_fetch.EXTRA_MAPS
+    for theme in ("dark", "satellite"):
+        assert "-skizze-" in data_fetch.map_image({"id": "end-of-the-line", "cfg": cfg}, 0, theme).name
