@@ -25,7 +25,7 @@ Rectangle {
                 Column {
                     x: 48; y: 12; width: parent.width - 58; spacing: 2
                     Txt { text: c.modelData.name; size: 14; weight: Font.DemiBold; width: parent.width; elide: Text.ElideRight }
-                    Txt { text: c.modelData.count + " " + App.t.targets; size: 12; color: Theme.accent; weight: Font.DemiBold }
+                    Txt { text: c.modelData.count + " " + (c.modelData.count === 1 ? App.t.target : App.t.targets); size: 12; color: Theme.accent; weight: Font.DemiBold }
                     Txt { text: c.modelData.titles; size: 11; color: Theme.secondary; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
                 }
                 HoverHandler { id: h2; cursorShape: Qt.PointingHandCursor }

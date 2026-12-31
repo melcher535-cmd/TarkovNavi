@@ -248,10 +248,10 @@ Window {
     }
 
     Rectangle {
-        visible: win.hasMap && App.mapInfo.sketch === true && App.imageState === "ready" && !App.mode && App.raid.index === undefined
+        visible: win.hasMap && (App.sketch || !!App.mapInfo.credit) && App.imageState === "ready" && !App.mode && App.raid.index === undefined
         anchors { bottom: parent.bottom; bottomMargin: 20 } x: map.insetLeft + (map.width - map.insetLeft - map.insetRight - width) / 2
         width: sk.width + 32; height: 32; radius: 16; color: Theme.popover
-        Txt { id: sk; anchors.centerIn: parent; text: App.t.sketchHint; size: 12; color: Theme.secondary }
+        Txt { id: sk; anchors.centerIn: parent; text: App.sketch ? App.t.sketchHint : App.t.mapBy + " " + App.mapInfo.credit; size: 12; color: Theme.secondary }
     }
 
     Glass {

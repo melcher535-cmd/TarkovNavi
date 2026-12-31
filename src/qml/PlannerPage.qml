@@ -52,7 +52,7 @@ Item {
                 Btn { icon: "minus"; anchors.verticalCenter: parent.verticalCenter; onClicked: App.setHours(App.hours - 0.5) }
                 Txt { text: App.hours.toLocaleString(Qt.locale(App.lang), "f", App.hours % 1 ? 1 : 0) + " " + App.t.hoursShort; size: 32; weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
                 Btn { icon: "plus"; anchors.verticalCenter: parent.verticalCenter; onClicked: App.setHours(App.hours + 0.5) } }
-            Column { anchors { right: parent.right; rightMargin: 26; verticalCenter: parent.verticalCenter } Txt { anchors.right: parent.right; text: App.today.raids.length + " " + App.t.todayFit; size: 16; weight: Font.Bold; color: Theme.accent } Txt { anchors.right: parent.right; text: App.today.targets + " " + App.t.targets + " · ~" + App.today.minutes + " " + App.t.minutes; color: Theme.secondary } }
+            Column { anchors { right: parent.right; rightMargin: 26; verticalCenter: parent.verticalCenter } Txt { anchors.right: parent.right; text: App.today.raids.length + " " + App.t.todayFit; size: 16; weight: Font.Bold; color: Theme.accent } Txt { anchors.right: parent.right; text: App.today.targets + " " + (App.today.targets === 1 ? App.t.target : App.t.targets) + " · ~" + App.today.minutes + " " + App.t.minutes; color: Theme.secondary } }
         }
         Repeater {
             model: App.today.raids
@@ -63,7 +63,7 @@ Item {
                 width: parent.width; height: 74; radius: 20; color: th.hovered ? (Theme.dark ? "#333338" : "#f7f7fa") : p.card; border.width: 1; border.color: Theme.separator
                 Rectangle { x: 18; width: 36; height: 36; radius: 18; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter; Txt { anchors.centerIn: parent; text: tr.index + 1; color: "#ffffff"; size: 16; weight: Font.Bold } }
                 Column { x: 70; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 220; spacing: 3; Txt { text: tr.modelData.name; size: 16; weight: Font.DemiBold } Txt { text: tr.modelData.titles; size: 12; color: Theme.secondary; width: parent.width; elide: Text.ElideRight } }
-                Column { anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter } Txt { anchors.right: parent.right; text: "~" + tr.modelData.minutes + " " + App.t.minutes; weight: Font.Bold; size: 15 } Txt { anchors.right: parent.right; text: tr.modelData.count + " " + App.t.targets; size: 12; color: Theme.accent } }
+                Column { anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter } Txt { anchors.right: parent.right; text: "~" + tr.modelData.minutes + " " + App.t.minutes; weight: Font.Bold; size: 15 } Txt { anchors.right: parent.right; text: tr.modelData.count + " " + (tr.modelData.count === 1 ? App.t.target : App.t.targets); size: 12; color: Theme.accent } }
                 HoverHandler { id: th; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: App.openRaid(tr.modelData.map, tr.modelData.quests) }
             }

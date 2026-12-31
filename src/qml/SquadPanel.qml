@@ -53,7 +53,7 @@ Column {
                 Rectangle { width: 38; height: 38; radius: 19; color: m.modelData.color; opacity: m.modelData.online ? 1 : 0.4; anchors.verticalCenter: parent.verticalCenter; Txt { anchors.centerIn: parent; text: m.modelData.name.slice(0, 1).toUpperCase(); color: "#ffffff"; weight: Font.Bold; size: 16 }
                     Rectangle { anchors { right: parent.right; bottom: parent.bottom } width: 12; height: 12; radius: 6; color: m.modelData.online ? Theme.green : Theme.tertiary; border.width: 2; border.color: Theme.dark ? "#29292d" : "#ffffff" } }
                 Column { x: 50; anchors.verticalCenter: parent.verticalCenter; spacing: 2; Txt { text: m.modelData.name; weight: Font.DemiBold; size: 14 } Txt { text: (m.modelData.online ? App.t.online : App.t.offline) + (m.modelData.map ? " · " + m.modelData.map : ""); size: 12; color: Theme.secondary } }
-                Tag { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: m.modelData.count + " " + App.t.targets; tint: Theme.orange }
+                Tag { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: m.modelData.count + " " + (m.modelData.count === 1 ? App.t.target : App.t.targets); tint: Theme.orange }
             }
         }
         Rectangle { width: parent.width; height: 1; color: Theme.separator }
